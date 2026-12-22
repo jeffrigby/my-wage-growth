@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CPIData } from '../types';
 import { adjustToLatestCPI, calculateInflationRate, getAnnualizedAmount, getCPIForDate } from './inflationCalculator';
-import { parseDateOnly } from './dates';
 
 const cpi: CPIData = {
   lastUpdated: '',
@@ -11,20 +10,20 @@ const cpi: CPIData = {
 
 describe('getCPIForDate', () => {
   it('uses the month of a paycheck dated on the 1st', () => {
-    expect(getCPIForDate(parseDateOnly('2024-03-01'), cpi)).toBe(110);
+    expect(getCPIForDate('2024-03-01', cpi)).toBe(110);
   });
 
   it('interpolates a missing month between its neighbors', () => {
-    const value = getCPIForDate(parseDateOnly('2024-04-01'), cpi)!;
+    const value = getCPIForDate('2024-04-01', cpi)!;
     expect(value).toBeCloseTo(110 + 20 * (31 / 61), 1);
   });
 
   it('uses the latest month for future dates', () => {
-    expect(getCPIForDate(parseDateOnly('2030-06-15'), cpi)).toBe(200);
+    expect(getCPIForDate('2030-06-15', cpi)).toBe(200);
   });
 
   it('uses the average or December for annual entries', () => {
-    const year = parseDateOnly('2024-01-01');
+    const year = '2024-01-01';
     expect(getCPIForDate(year, cpi, true, 'annual-average')).toBe(122.5);
     expect(getCPIForDate(year, cpi, true, 'december')).toBe(150);
   });
@@ -32,11 +31,11 @@ describe('getCPIForDate', () => {
 
 describe('wage math', () => {
   it('adjusts pay to the latest CPI', () => {
-    expect(adjustToLatestCPI(50000, parseDateOnly('2024-02-10'), cpi)).toBe(100000);
+    expect(adjustToLatestCPI(50000, '2024-02-10', cpi)).toBe(100000);
   });
 
   it('measures inflation between two dates', () => {
-    expect(calculateInflationRate(parseDateOnly('2024-02-01'), parseDateOnly('2024-03-01'), cpi)).toBeCloseTo(10);
+    expect(calculateInflationRate('2024-02-01', '2024-03-01', cpi)).toBeCloseTo(10);
   });
 
   it('annualizes paychecks but not annual entries', () => {

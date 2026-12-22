@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import {
   createMockLambdaContext,
   createMockFetchResponse,
@@ -22,6 +22,10 @@ describe('get-us-cpi-data handler - unit tests', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   const mockContext = createMockLambdaContext();
 
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   beforeAll(async () => {
     // Set up fetch spy
     fetchSpy = vi.spyOn(global, 'fetch') as ReturnType<typeof vi.spyOn>;
@@ -32,6 +36,8 @@ describe('get-us-cpi-data handler - unit tests', () => {
   });
 
   beforeEach(() => {
+    // Fixture data must count as current
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2023-03-15T12:00:00Z') });
     vi.clearAllMocks();
 
     // Default successful mocks
@@ -61,7 +67,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         ),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
 
       expect(result).toMatchObject({
         status: 'success',
@@ -285,7 +291,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         }),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
 
       // Find the processed data call (not the raw data call)
@@ -318,7 +324,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         ),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
 
       // Find the processed data call (not the raw data call)
@@ -352,7 +358,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         }),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
     });
 
@@ -368,7 +374,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         .mockImplementationOnce(() => createMockFetchResponse(mockResponse))
         .mockImplementationOnce(() => createMockFetchResponse(mockResponse));
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
 
       // Simulate concurrent requests
       const [result1, result2] = await Promise.all([handler(event, mockContext), handler(event, mockContext)]);

@@ -23,6 +23,9 @@ const initialState: WageEntriesState = {
   }
 };
 
+const sortByDate = (entries: WageEntry[]) =>
+  entries.sort((a, b) => compareDateOnly(a.date, b.date));
+
 const wageEntriesSlice = createSlice({
   name: 'wageEntries',
   initialState,
@@ -53,7 +56,7 @@ const wageEntriesSlice = createSlice({
 
       state.entries.push(newEntry);
       // Sort entries by date
-      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
+      sortByDate(state.entries);
     },
     
     updateWageEntry: (state, action: PayloadAction<UpdateWageEntryPayload>) => {
@@ -61,18 +64,10 @@ const wageEntriesSlice = createSlice({
       const entryIndex = state.entries.findIndex(entry => entry.id === id);
       
       if (entryIndex !== -1) {
-        const { date, payFrequency, ...rest } = updates;
-
-        state.entries[entryIndex] = {
-          ...state.entries[entryIndex],
-          ...rest,
-          // Conditional spreads avoid clobbering existing values with undefined
-          ...(date !== undefined && { date }),
-          ...(payFrequency !== undefined && { payFrequency })
-        };
+        state.entries[entryIndex] = { ...state.entries[entryIndex], ...updates };
         // Re-sort after update if date changed
         if (updates.date) {
-          state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
+          sortByDate(state.entries);
         }
       }
     },
@@ -118,7 +113,7 @@ const wageEntriesSlice = createSlice({
         label: entry.label,
         createdAt: new Date().toISOString()
       }));
-      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
+      sortByDate(state.entries);
     },
     
     clearAllEntries: (state) => {
@@ -135,7 +130,7 @@ const wageEntriesSlice = createSlice({
           createdAt: new Date().toISOString()
         };
         state.entries.push(duplicatedEntry);
-        state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
+        sortByDate(state.entries);
       }
     },
     
@@ -170,7 +165,7 @@ const wageEntriesSlice = createSlice({
       }));
 
       state.entries = [...state.entries, ...newEntries];
-      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
+      sortByDate(state.entries);
     },
     
     // Table settings

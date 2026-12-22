@@ -175,12 +175,12 @@ export const WageEntriesTable: React.FC = () => {
                   const isAnnualEntry = entry.entryType.includes('annual');
 
                   const todaysValue = cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(entry), parseDateOnly(entry.date), cpiData, isAnnualEntry, calculationType)
+                    ? adjustToLatestCPI(getAnnualizedAmount(entry), entry.date, cpiData, isAnnualEntry, calculationType)
                     : null;
                   const previousEntry = index > 0 ? entries[index - 1] : undefined;
                   const previousIsAnnual = previousEntry?.entryType.includes('annual') || false;
                   const previousTodaysValue = previousEntry && cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(previousEntry), parseDateOnly(previousEntry.date), cpiData, previousIsAnnual, calculationType)
+                    ? adjustToLatestCPI(getAnnualizedAmount(previousEntry), previousEntry.date, cpiData, previousIsAnnual, calculationType)
                     : null;
 
                   const nominalChange = previousEntry
@@ -191,8 +191,8 @@ export const WageEntriesTable: React.FC = () => {
                     : null;
                   const inflationRate = previousEntry && cpiData
                     ? calculateInflationRate(
-                        parseDateOnly(previousEntry.date),
-                        parseDateOnly(entry.date),
+                        previousEntry.date,
+                        entry.date,
                         cpiData,
                         isAnnualEntry,
                         calculationType
@@ -268,7 +268,7 @@ export const WageEntriesTable: React.FC = () => {
               </span>
             )}
             {cpiDateRange?.maxDate && (
-              <span> • Data through {format(parseDateOnly(cpiDateRange.maxDate), 'MMM yyyy')}</span>
+              <span> • Data through {format(parseDateOnly(cpiDateRange.maxDate), DATE_FORMATS.DISPLAY_MONTH_YEAR)}</span>
             )}
           </p>
           <button

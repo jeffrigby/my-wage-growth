@@ -31,11 +31,12 @@ export const getAnnualAverageCPI = (year: number, cpiData: CPIData): number | nu
  * For future dates, uses the latest available CPI data
  */
 export const getCPIForDate = (
-  date: Date, 
+  dateOnly: string, // YYYY-MM-DD
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
 ): number | null => {
+  const date = parseDateOnly(dateOnly);
   const year = date.getFullYear();
   const month = date.getMonth() + 1; // JavaScript months are 0-based
   const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
@@ -139,32 +140,11 @@ export const getLatestCPI = (cpiData: CPIData): { date: string; value: number } 
 };
 
 /**
- * Adjust an amount for inflation from one date to another
- */
-export const adjustForInflation = (
-  amount: number,
-  fromDate: Date,
-  toDate: Date,
-  cpiData: CPIData,
-  isAnnualEntry: boolean = false,
-  calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
-): number | null => {
-  const fromCPI = getCPIForDate(fromDate, cpiData, isAnnualEntry, calculationType);
-  const toCPI = getCPIForDate(toDate, cpiData, false, calculationType); // toDate is never annual
-  
-  if (!fromCPI || !toCPI || fromCPI === 0) {
-    return null;
-  }
-  
-  return amount * (toCPI / fromCPI);
-};
-
-/**
  * Adjust an amount to the latest available CPI date
  */
 export const adjustToLatestCPI = (
   amount: number,
-  fromDate: Date,
+  fromDate: string,
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
@@ -214,8 +194,8 @@ export const getPercentageColorClass = (percentage: number | null): string => {
  * Uses year-over-year CPI change following BLS methodology
  */
 export const calculateInflationRate = (
-  fromDate: Date,
-  toDate: Date,
+  fromDate: string,
+  toDate: string,
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'

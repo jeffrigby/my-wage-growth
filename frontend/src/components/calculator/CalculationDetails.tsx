@@ -37,7 +37,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 
   const isAnnualEntry = entry.entryType.includes('annual');
   const entryDate = parseDateOnly(entry.date);
-  const entryCPI = getCPIForDate(entryDate, cpiData, isAnnualEntry, calculationType);
+  const entryCPI = getCPIForDate(entry.date, cpiData, isAnnualEntry, calculationType);
   const latestCPIData = getLatestCPI(cpiData);
   const countryInfo = COUNTRIES[country];
 
@@ -60,7 +60,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 
   if (previousEntry && previousAnnualized !== null) {
     const previousIsAnnual = previousEntry.entryType.includes('annual');
-    previousCPI = getCPIForDate(parseDateOnly(previousEntry.date), cpiData, previousIsAnnual, calculationType);
+    previousCPI = getCPIForDate(previousEntry.date, cpiData, previousIsAnnual, calculationType);
 
     if (previousCPI && latestCPIData) {
       previousTodaysValue = previousAnnualized * (latestCPIData.value / previousCPI);
@@ -71,8 +71,8 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 
     // Inflation rate between entries
     inflationRate = calculateInflationRate(
-      parseDateOnly(previousEntry.date),
-      entryDate,
+      previousEntry.date,
+      entry.date,
       cpiData,
       isAnnualEntry,
       calculationType
@@ -144,7 +144,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
             {latestCPIData && (
               <div className="flex justify-between">
                 <span className="text-secondary">
-                  Latest CPI ({format(parseDateOnly(latestCPIData.date), 'MMM yyyy')}):
+                  Latest CPI ({format(parseDateOnly(latestCPIData.date), DATE_FORMATS.DISPLAY_MONTH_YEAR)}):
                 </span>
                 <span>{latestCPIData.value.toFixed(2)}</span>
               </div>

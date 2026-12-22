@@ -74,7 +74,7 @@ describe('get-canadian-cpi-data handler - unit tests', () => {
   describe('successful execution', () => {
     it('should process single series with default parameters', async () => {
       // Default mock is already set in beforeEach
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_CA_ALL'] }, mockContext);
 
       expect(result).toMatchObject({
         status: 'success',

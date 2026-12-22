@@ -28,11 +28,11 @@ export type MultiSeriesSimplifiedCpiData = {
 };
 
 export type CPILambdaResponse = {
-  status: string;
+  status: 'success';
   message: string;
-  bucket?: string;
-  keys?: string[];
-  rawKeys?: string[];
+  bucket: string;
+  keys: string[];
+  rawKeys: string[];
 };
 
 export interface DataValidationResult {
@@ -42,6 +42,7 @@ export interface DataValidationResult {
   totalDataPoints: number;
   seriesWithData: number;
   seriesWithoutData: string[];
+  staleSeries: string[];
 }
 
 export interface SeriesMapping<T = string> {
@@ -64,6 +65,7 @@ export function validateCpiData<T>(
   const errors: string[] = [];
   const warnings: string[] = [];
   const seriesWithoutData: string[] = [];
+  const staleSeries: string[] = [];
   let seriesWithData = 0;
 
   // Check if we have any data at all
@@ -76,6 +78,7 @@ export function validateCpiData<T>(
       totalDataPoints: 0,
       seriesWithData: 0,
       seriesWithoutData: seriesIds.map((s) => String(s.enumValue)),
+      staleSeries,
     };
   }
 
@@ -111,6 +114,7 @@ export function validateCpiData<T>(
       twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
 
       if (latestDate < twelveMonthsAgo.getTime()) {
+        staleSeries.push(seriesId);
         warnings.push(
           `Series ${seriesId} (${series.key}) appears to have stale data, latest date: ${new Date(latestDate).toISOString().slice(0, 7)}`,
         );
@@ -135,6 +139,7 @@ export function validateCpiData<T>(
     totalDataPoints: cpiData.length,
     seriesWithData,
     seriesWithoutData,
+    staleSeries,
   };
 }
 
@@ -153,6 +158,7 @@ export function validateProcessedCpiData<T>(
   const errors: string[] = [];
   const warnings: string[] = [];
   const seriesWithoutData: string[] = [];
+  const staleSeries: string[] = [];
   let seriesWithData = 0;
   let totalDataPoints = 0;
 
@@ -184,6 +190,7 @@ export function validateProcessedCpiData<T>(
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
 
         if (latestDate < threeMonthsAgo) {
+          staleSeries.push(seriesId);
           warnings.push(
             `Series ${seriesId} (${series.key}) appears to have stale processed data, latest month: ${latestMonth}`,
           );
@@ -204,7 +211,20 @@ export function validateProcessedCpiData<T>(
     totalDataPoints,
     seriesWithData,
     seriesWithoutData,
+    staleSeries,
   };
+}
+
+/**
+ * Throws if any requested series is missing or has stopped updating, so that a source
+ * that still answers but no longer publishes new data counts as a failed run
+ */
+export function assertCompleteRefresh({ seriesWithoutData, staleSeries }: DataValidationResult): void {
+  if (seriesWithoutData.length === 0 && staleSeries.length === 0) return;
+
+  throw new Error(
+    `Incomplete CPI refresh. Missing series: ${seriesWithoutData.join(', ') || 'none'}. Stale series: ${staleSeries.join(', ') || 'none'}`,
+  );
 }
 
 /**
@@ -350,7 +370,7 @@ export async function saveProcessedCpiData<T>(
 
     // Keep the last good file rather than replacing it with an empty one
     if (Object.keys(simplifiedSeriesData.months).length === 0) {
-      logger.error(`No ${dataSourceName} data for series, keeping the existing file`, { key: s3Key });
+      logger.warn(`No ${dataSourceName} data for series, keeping the existing file`, { key: s3Key });
       continue;
     }
 

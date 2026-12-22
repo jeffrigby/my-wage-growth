@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchAllCpiData, CpiSeriesIdUK } from '@/lib/uk-ons-api';
+import { createMockFetchResponse } from './test-helpers';
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
-const onsResponse = (months: unknown[]) => ({ ok: true, json: async () => ({ months, years: [], quarters: [] }) });
+const onsResponse = (months: unknown[]) => createMockFetchResponse({ months });
 
 describe('UK ONS API', () => {
   beforeEach(() => {

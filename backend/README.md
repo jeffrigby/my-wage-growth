@@ -189,9 +189,9 @@ Lambda functions use these environment variables:
 - Web Data Service API
 
 ### UK Office for National Statistics
-- Excel file downloads
-- Complex data transformation
-- Monthly and annual data
+- No authentication required
+- JSON time series, one request per CPIH series (MM23 dataset)
+- Monthly data
 
 ## Shared Utilities
 

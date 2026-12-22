@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterEach, afterAll } from 'vitest';
 import { mockClient } from 'aws-sdk-client-mock';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { createMockLambdaContext, createMockFetchResponse } from '../lib/test-helpers';
@@ -15,6 +15,10 @@ describe('get-us-cpi-data handler tests', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   const mockContext = createMockLambdaContext();
 
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   beforeAll(async () => {
     // Set up fetch spy on global object
     fetchSpy = vi.spyOn(global, 'fetch') as ReturnType<typeof vi.spyOn>;
@@ -29,6 +33,8 @@ describe('get-us-cpi-data handler tests', () => {
   });
 
   beforeEach(() => {
+    // Fixture data must count as current
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2023-03-15T12:00:00Z') });
     vi.clearAllMocks();
     s3Mock.reset();
 
@@ -78,7 +84,7 @@ describe('get-us-cpi-data handler tests', () => {
 
       s3Mock.on(PutObjectCommand).resolves({});
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
       const result = await handler(event, mockContext);
 
       expect(result).toMatchObject({
@@ -414,7 +420,7 @@ describe('get-us-cpi-data handler tests', () => {
 
       s3Mock.on(PutObjectCommand).resolves({});
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
       const result = await handler(event, mockContext);
 
       expect(result.status).toBe('success');
@@ -490,7 +496,7 @@ describe('get-us-cpi-data handler tests', () => {
 
       s3Mock.on(PutObjectCommand).resolves({});
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
       const result = await handler(event, mockContext);
 
       expect(result.status).toBe('success');
@@ -530,7 +536,7 @@ describe('get-us-cpi-data handler tests', () => {
 
       s3Mock.on(PutObjectCommand).resolves({});
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
       const result = await handler(event, mockContext);
 
       expect(result.status).toBe('success');
@@ -563,7 +569,7 @@ describe('get-us-cpi-data handler tests', () => {
 
       s3Mock.on(PutObjectCommand).resolves({});
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
 
       // Simulate concurrent requests
       const [result1, result2] = await Promise.all([handler(event, mockContext), handler(event, mockContext)]);

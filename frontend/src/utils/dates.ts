@@ -1,3 +1,6 @@
+import { format } from 'date-fns';
+import { DATE_FORMATS } from '../constants';
+
 /**
  * Wage entry dates are calendar days, not instants, so they are stored as plain
  * "YYYY-MM-DD" strings. `new Date('2024-03-01')` parses as midnight UTC, which is
@@ -7,12 +10,7 @@
 const DATE_ONLY = /^\d{4,}-\d{2}-\d{2}$/;
 
 /** Format a Date's local calendar day as "YYYY-MM-DD". */
-export const toDateOnly = (date: Date): string => {
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
+export const toDateOnly = (date: Date): string => format(date, DATE_FORMATS.ISO);
 
 /** Parse "YYYY-MM-DD" or "YYYY-MM" (first of the month) as a local date. */
 export const parseDateOnly = (value: string): Date => {

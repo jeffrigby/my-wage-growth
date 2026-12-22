@@ -48,7 +48,8 @@ export enum CpiSeriesIdUK {
 function getConfig(config: OnsConfig = {}): Required<OnsConfig> {
   return {
     baseUrl: 'https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries',
-    retryAttempts: 3,
+    // With the 10 s request timeout, one hung series fails well inside the 60 s function timeout
+    retryAttempts: 2,
     ...config,
   };
 }
@@ -77,7 +78,7 @@ async function fetchSeries(config: Required<OnsConfig>, seriesId: CpiSeriesIdUK)
   return pRetry(
     async () => {
       const response = await fetch(`${config.baseUrl}/${seriesId.toLowerCase()}/mm23/data`, {
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
         throw new Error(`ONS series ${seriesId}: HTTP ${response.status}: ${response.statusText}`);

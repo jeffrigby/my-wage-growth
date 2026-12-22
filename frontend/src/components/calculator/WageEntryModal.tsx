@@ -6,9 +6,9 @@ import { addWageEntry, updateWageEntry, setEntryMode, selectIsEntryModeLocked } 
 import { closeWageEntryModal } from '../../store/slices/uiSlice';
 import { selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
 import { Modal } from '../ui/Modal';
-import { COUNTRIES, VALIDATION, ERROR_MESSAGES, SUCCESS_MESSAGES, PAY_FREQUENCY_OPTIONS, DEFAULT_PAY_FREQUENCY } from '../../constants';
+import { COUNTRIES, VALIDATION, ERROR_MESSAGES, DATE_FORMATS, SUCCESS_MESSAGES, PAY_FREQUENCY_OPTIONS, DEFAULT_PAY_FREQUENCY } from '../../constants';
 import { annualizeAmount } from '../../utils/inflationCalculator';
-import { parseDateOnly, toDateOnly } from '../../utils/dates';
+import { parseDateOnly } from '../../utils/dates';
 import type { EntryMode, PayFrequency } from '../../types';
 
 export const WageEntryModal: React.FC = () => {
@@ -44,7 +44,7 @@ export const WageEntryModal: React.FC = () => {
       if (editingEntry) {
         setLocalEntryMode(editingEntry.entryType.includes('annual') ? 'annual' : 'paycheck');
         setDate(editingEntry.entryType.includes('annual')
-          ? String(parseDateOnly(editingEntry.date).getFullYear())
+          ? editingEntry.date.split('-')[0]
           : editingEntry.date);
         setAmount(editingEntry.amount.toString());
         setLabel(editingEntry.label || '');
@@ -90,7 +90,7 @@ export const WageEntryModal: React.FC = () => {
 
       if (entryMode === 'paycheck' && dateRange && !newErrors.date) {
         if (date.slice(0, 7) < dateRange.minDate) {
-          const minDateFormatted = format(parseDateOnly(dateRange.minDate), 'MMM yyyy');
+          const minDateFormatted = format(parseDateOnly(dateRange.minDate), DATE_FORMATS.DISPLAY_MONTH_YEAR);
           newErrors.date = `CPI data available from ${minDateFormatted}`;
         }
       }
@@ -115,7 +115,7 @@ export const WageEntryModal: React.FC = () => {
     if (!validateForm()) return;
 
     const entryData = {
-      date: entryMode === 'annual' ? toDateOnly(new Date(parseInt(date), 0, 1)) : date,
+      date: entryMode === 'annual' ? `${parseInt(date)}-01-01` : date,
       amount: parseFloat(amount),
       label: label.trim() || undefined,
       ...(entryMode === 'paycheck' && { payFrequency })

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import { createMockLambdaContext, createMockFetchResponse } from '../lib/test-helpers';
 
 // Mock Lambda Powertools and AWS services
@@ -29,6 +29,10 @@ describe('get-uk-cpi-data handler - unit tests', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   const mockContext = createMockLambdaContext();
 
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   beforeAll(async () => {
     // Set up fetch spy
     fetchSpy = vi.spyOn(global, 'fetch') as ReturnType<typeof vi.spyOn>;
@@ -39,6 +43,8 @@ describe('get-uk-cpi-data handler - unit tests', () => {
   });
 
   beforeEach(() => {
+    // Fixture data must count as current
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2024-03-15T12:00:00Z') });
     vi.clearAllMocks();
 
     // Default successful mocks
@@ -70,13 +76,12 @@ describe('get-uk-cpi-data handler - unit tests', () => {
       expect(mockPutS3Object).toHaveBeenCalledTimes(4);
     });
 
-    it('should handle default series when none specified', async () => {
-      fetchSpy.mockImplementation(mockOnsSeries({ l522: [january('105.7')] }));
+    it('refreshes every series when none are specified, as the schedule does', async () => {
+      fetchSpy.mockImplementation(() => createMockFetchResponse({ months: [january('105.7'), february('106.2')] }));
 
       const result = await handler({}, mockContext);
 
-      expect(result.status).toBe('success');
-      expect(result.message).toContain('1 series');
+      expect(result.keys).toHaveLength(13);
     });
 
     it('should upload data to correct S3 paths', async () => {
@@ -107,14 +112,25 @@ describe('get-uk-cpi-data handler - unit tests', () => {
     });
   });
 
-  it('keeps the existing file when one series comes back empty', async () => {
-    fetchSpy.mockImplementation(mockOnsSeries({ l522: [january('105.7')] }));
+  describe('incomplete refresh', () => {
+    const event = { seriesIds: ['CPI_UK_ALL', 'CPI_UK_FOOD'] };
+    const uploadedKeys = () => mockPutS3Object.mock.calls.map((call) => call[0].Key);
 
-    const result = await handler({ seriesIds: ['CPI_UK_ALL', 'CPI_UK_FOOD'] }, mockContext);
+    it('publishes good series, keeps the existing file for an empty one, and fails the run', async () => {
+      fetchSpy.mockImplementation(mockOnsSeries({ l522: [february('105.7')] }));
 
-    expect(result.keys).toEqual(['cpi/processed/uk/CPI_UK_ALL.json']);
-    const uploaded = mockPutS3Object.mock.calls.map((call) => call[0].Key);
-    expect(uploaded).not.toContain('cpi/processed/uk/CPI_UK_FOOD.json');
+      await expect(handler(event, mockContext)).rejects.toThrow('Missing series: L523. Stale series: none');
+
+      expect(uploadedKeys()).toContain('cpi/processed/uk/CPI_UK_ALL.json');
+      expect(uploadedKeys()).not.toContain('cpi/processed/uk/CPI_UK_FOOD.json');
+    });
+
+    it('fails the run when a series has stopped updating', async () => {
+      const old = { date: '2023 JAN', value: '100.0', year: '2023', month: 'January' };
+      fetchSpy.mockImplementation(mockOnsSeries({ l522: [february('105.7')], l523: [old] }));
+
+      await expect(handler(event, mockContext)).rejects.toThrow('Missing series: none. Stale series: L523');
+    });
   });
 
   describe('error handling', () => {
