@@ -170,7 +170,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
             <button
               type="button"
               onClick={() => handleDownloadTemplate('annual')}
-              className="btn-secondary "
+              className="btn-secondary"
             >
               <Icon name="download" />
               Annual template
@@ -178,7 +178,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
             <button
               type="button"
               onClick={() => handleDownloadTemplate('paycheck')}
-              className="btn-secondary "
+              className="btn-secondary"
             >
               <Icon name="download" />
               Paycheck template
@@ -292,7 +292,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
                         {parseResult.detectedMode === 'paycheck' && (
                           <th className="text-left px-2 py-2 font-medium text-secondary">Frequency</th>
                         )}
-                        <th className="text-left px-2 py-2 font-medium text-secondary">Label</th>
+                        <th className="hidden sm:table-cell text-left px-2 py-2 font-medium text-secondary">Label</th>
                         <th className="text-center px-2 py-2 font-medium text-secondary"><span className="sr-only">Status</span></th>
                       </tr>
                     </thead>
@@ -314,7 +314,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
                               {row.payFrequency ? PAY_FREQUENCIES[row.payFrequency].label : '-'}
                             </td>
                           )}
-                          <td className="px-2 py-2 text-muted truncate max-w-24">
+                          <td className="hidden sm:table-cell px-2 py-2 text-muted truncate max-w-24">
                             {row.label || '-'}
                           </td>
                           <td className="px-2 py-2 text-center">
