@@ -61,7 +61,7 @@ export const AboutPage: React.FC = () => {
                 Real Wages
               </h3>
               <p className="text-secondary">
-                Your purchasing power adjusted for inflation. If inflation was 15% over that period, your real wages actually decreased by 5%.
+                Your purchasing power adjusted for inflation. If prices rose 15% over that period, your real wages fell by about 4.3% (1.10 ÷ 1.15).
               </p>
             </div>
           </div>
@@ -91,7 +91,7 @@ export const AboutPage: React.FC = () => {
               <div className="text-center">
                 <div className="text-lg mb-2">Real Wage = Nominal Wage × (Current CPI ÷ Past CPI)</div>
                 <div className="text-muted text-xs">
-                  Example: $50,000 × (310.3 ÷ 258.8) = $59,940 in today's dollars
+                  Example: $50,000 × (310.3 ÷ 258.8) = $59,950 in today's dollars
                 </div>
               </div>
             </div>

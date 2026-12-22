@@ -299,9 +299,10 @@ This will prompt you for:
    - Get a free API key from [BLS Developer Portal](https://data.bls.gov/registrationEngine/)
    - Store the key in AWS AppConfig configuration profile
 
-2. **Schedule Lambda Functions**:
-   - Set up EventBridge rules to run Lambda functions periodically (e.g., daily or weekly)
-   - This keeps CPI data up to date
+2. **CPI refresh schedule**:
+   - The template schedules all three Lambda functions for 10:00 AM Eastern each weekday
+   - A failed refresh fails the invocation, so it shows in the Lambda `Errors` metric
+   - To load data right after the first deployment, invoke each function with its payload from `backend/events/`
 
 3. **Note CloudFront Domain**:
    - After deployment, get the CloudFront distribution domain from stack outputs
@@ -376,7 +377,7 @@ This application uses official government CPI data:
 
 - **United States**: [Bureau of Labor Statistics](https://www.bls.gov/cpi/) - CPI for All Urban Consumers (CPI-U)
 - **Canada**: [Statistics Canada](https://www.statcan.gc.ca/) - Consumer Price Index (CPI)
-- **United Kingdom**: [Office for National Statistics](https://www.ons.gov.uk/) - Consumer Prices Index (CPI)
+- **United Kingdom**: [Office for National Statistics](https://www.ons.gov.uk/) - Consumer Prices Index including owner occupiers' housing costs (CPIH)
 
 Data is fetched and updated automatically by scheduled Lambda functions and cached for fast access.
 

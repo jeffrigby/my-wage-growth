@@ -14,6 +14,7 @@ import {
   saveProcessedCpiData,
   validateCpiData,
   validateProcessedCpiData,
+  assertCompleteRefresh,
 } from '@/lib/cpi-shared';
 import { invalidateCPICache } from '@/lib/aws.cloudfront';
 import { checkEnvVar } from '@/lib/utils';
@@ -30,7 +31,7 @@ const cpiExportEventSchema = z.object({
     .min(1, 'At least one series ID is required')
     .max(50, 'Maximum 50 series IDs allowed')
     .optional()
-    .default(['CPI_U_ALL'])
+    .default(Object.keys(CpiSeriesId))
     .refine(
       (keys) => {
         // Validate that all keys exist in the enum
@@ -147,6 +148,9 @@ export const lambdaHandler = async (event: CpiExportEvent, context: Context): Pr
     // Invalidate CloudFront cache so users get fresh data
     await invalidateCPICache('us');
 
+    // Good series are already published; fail the run if any series is missing or out of date
+    assertCompleteRefresh(processedValidation);
+
     return {
       status: 'success',
       message: `CPI Data for ${seriesIds.length} series downloaded and transformed successfully`,
@@ -156,13 +160,8 @@ export const lambdaHandler = async (event: CpiExportEvent, context: Context): Pr
     };
   } catch (error) {
     logger.error('Error downloading CPI data', { error, event, context });
-    return {
-      status: 'error',
-      message: 'Failed to download CPI data',
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-  } finally {
-    // Clean up resources if needed
+    // Rethrow so Lambda records a failed invocation: it retries scheduled runs and counts the error
+    throw error;
   }
 };
 

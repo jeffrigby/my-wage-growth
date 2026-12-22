@@ -11,6 +11,7 @@ import type {
   ImportWageEntryPayload
 } from '../../types';
 import { DEFAULT_PAY_FREQUENCY } from '../../constants';
+import { compareDateOnly } from '../../utils/dates';
 
 const initialState: WageEntriesState = {
   entries: [],
@@ -21,6 +22,9 @@ const initialState: WageEntriesState = {
     cpiCalculationType: 'annual-average'
   }
 };
+
+const sortByDate = (entries: WageEntry[]) =>
+  entries.sort((a, b) => compareDateOnly(a.date, b.date));
 
 const wageEntriesSlice = createSlice({
   name: 'wageEntries',
@@ -39,7 +43,7 @@ const wageEntriesSlice = createSlice({
       
       const newEntry: WageEntry = {
         id: uuidv4(),
-        date: date.toISOString(),
+        date,
         amount,
         entryType,
         // payFrequency is meaningful only for paycheck entries
@@ -52,7 +56,7 @@ const wageEntriesSlice = createSlice({
 
       state.entries.push(newEntry);
       // Sort entries by date
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      sortByDate(state.entries);
     },
     
     updateWageEntry: (state, action: PayloadAction<UpdateWageEntryPayload>) => {
@@ -60,21 +64,10 @@ const wageEntriesSlice = createSlice({
       const entryIndex = state.entries.findIndex(entry => entry.id === id);
       
       if (entryIndex !== -1) {
-        // Convert date to ISO string if provided
-        const processedUpdates: Partial<WageEntry> = {
-          ...updates,
-          date: updates.date ? updates.date.toISOString() : undefined,
-          // Conditional spread avoids clobbering an existing frequency with undefined
-          ...(updates.payFrequency !== undefined && { payFrequency: updates.payFrequency })
-        };
-        
-        state.entries[entryIndex] = {
-          ...state.entries[entryIndex],
-          ...processedUpdates
-        };
+        state.entries[entryIndex] = { ...state.entries[entryIndex], ...updates };
         // Re-sort after update if date changed
         if (updates.date) {
-          state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          sortByDate(state.entries);
         }
       }
     },
@@ -113,14 +106,14 @@ const wageEntriesSlice = createSlice({
       
       state.entries = action.payload.map(entry => ({
         id: uuidv4(),
-        date: entry.date.toISOString(),
+        date: entry.date,
         amount: entry.amount,
         entryType: 'annual-simple',
         payFrequency: entry.payFrequency,
         label: entry.label,
         createdAt: new Date().toISOString()
       }));
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      sortByDate(state.entries);
     },
     
     clearAllEntries: (state) => {
@@ -137,7 +130,7 @@ const wageEntriesSlice = createSlice({
           createdAt: new Date().toISOString()
         };
         state.entries.push(duplicatedEntry);
-        state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        sortByDate(state.entries);
       }
     },
     
@@ -172,7 +165,7 @@ const wageEntriesSlice = createSlice({
       }));
 
       state.entries = [...state.entries, ...newEntries];
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      sortByDate(state.entries);
     },
     
     // Table settings
@@ -200,8 +193,15 @@ export const {
 } = wageEntriesSlice.actions;
 
 // Selectors
-export const selectIsEntryModeLocked = (state: { wageEntries: WageEntriesState }) => {
-  return state.wageEntries.entries.length > 0;
+/**
+ * All entries share one mode, and changing it reinterprets every amount, so it can
+ * change only when no entry other than the one being edited exists.
+ */
+export const selectIsEntryModeLocked = (
+  state: { wageEntries: WageEntriesState },
+  editingId: string | null = null
+) => {
+  return state.wageEntries.entries.some(entry => entry.id !== editingId);
 };
 
 export const selectLockedEntryMode = (state: { wageEntries: WageEntriesState }) => {

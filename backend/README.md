@@ -26,9 +26,8 @@ Data is stored in S3 and served through CloudFront for the frontend application.
    - Processes CSV data
 
 3. **GetUKCPIDataFunction** - Fetches UK CPI data from ONS
-   - Retrieves 12 CPIH series
-   - Processes Excel files with streaming
-   - Handles complex data transformations
+   - Retrieves 13 CPIH series, one request per series, from the ONS time series pages (MM23 dataset)
+   - No authentication required
 
 ### Infrastructure Components
 
@@ -190,9 +189,9 @@ Lambda functions use these environment variables:
 - Web Data Service API
 
 ### UK Office for National Statistics
-- Excel file downloads
-- Complex data transformation
-- Monthly and annual data
+- No authentication required
+- JSON time series, one request per CPIH series (MM23 dataset)
+- Monthly data
 
 ## Shared Utilities
 

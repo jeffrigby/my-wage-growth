@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import {
   createMockLambdaContext,
   createMockFetchResponse,
@@ -22,6 +22,10 @@ describe('get-us-cpi-data handler - unit tests', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   const mockContext = createMockLambdaContext();
 
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   beforeAll(async () => {
     // Set up fetch spy
     fetchSpy = vi.spyOn(global, 'fetch') as ReturnType<typeof vi.spyOn>;
@@ -32,6 +36,8 @@ describe('get-us-cpi-data handler - unit tests', () => {
   });
 
   beforeEach(() => {
+    // Fixture data must count as current
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2023-03-15T12:00:00Z') });
     vi.clearAllMocks();
 
     // Default successful mocks
@@ -61,7 +67,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         ),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
 
       expect(result).toMatchObject({
         status: 'success',
@@ -137,12 +143,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         }),
       );
 
-      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
-
-      // Validation now treats empty data as an error condition
-      expect(result.status).toBe('error');
-      expect(result.message).toBe('Failed to download CPI data');
-      expect(result.error).toContain('No CPI data returned');
+      await expect(handler({ seriesIds: ['CPI_U_ALL'] }, mockContext)).rejects.toThrow('No CPI data returned');
     });
   });
 
@@ -150,13 +151,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
     it('should handle missing BLS API key', async () => {
       mockGetAppConfig.mockResolvedValue({});
 
-      const result = await handler({}, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'BLS API key is not set',
-      });
+      await expect(handler({}, mockContext)).rejects.toThrow('BLS API key is not set');
 
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(mockPutS3Object).not.toHaveBeenCalled();
@@ -165,13 +160,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
     it('should handle BLS API errors', async () => {
       fetchSpy.mockRejectedValue(new Error('Network error'));
 
-      const result = await handler({}, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: expect.stringContaining('Network error'),
-      });
+      await expect(handler({}, mockContext)).rejects.toThrow('Network error');
 
       expect(mockPutS3Object).not.toHaveBeenCalled();
     }, 10000);
@@ -179,13 +168,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
     it('should handle BLS API response errors', async () => {
       fetchSpy.mockImplementation(() => createMockFetchResponse({ error: 'Rate limit exceeded' }, false, 429));
 
-      const result = await handler({}, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: expect.stringContaining('429'),
-      });
+      await expect(handler({}, mockContext)).rejects.toThrow('429');
     }, 10000);
 
     it('should handle S3 upload errors', async () => {
@@ -202,25 +185,13 @@ describe('get-us-cpi-data handler - unit tests', () => {
 
       mockPutS3Object.mockRejectedValue(new Error('S3 Access Denied'));
 
-      const result = await handler({}, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'S3 Access Denied',
-      });
+      await expect(handler({}, mockContext)).rejects.toThrow('S3 Access Denied');
     });
 
     it('should handle AppConfig errors', async () => {
       mockGetAppConfig.mockRejectedValue(new Error('Configuration not found'));
 
-      const result = await handler({}, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'Configuration not found',
-      });
+      await expect(handler({}, mockContext)).rejects.toThrow('Configuration not found');
     });
   });
 
@@ -320,7 +291,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         }),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
 
       // Find the processed data call (not the raw data call)
@@ -353,7 +324,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         ),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
 
       // Find the processed data call (not the raw data call)
@@ -387,7 +358,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         }),
       );
 
-      const result = await handler({}, mockContext);
+      const result = await handler({ seriesIds: ['CPI_U_ALL'] }, mockContext);
       expect(result.status).toBe('success');
     });
 
@@ -403,7 +374,7 @@ describe('get-us-cpi-data handler - unit tests', () => {
         .mockImplementationOnce(() => createMockFetchResponse(mockResponse))
         .mockImplementationOnce(() => createMockFetchResponse(mockResponse));
 
-      const event = {};
+      const event = { seriesIds: ['CPI_U_ALL'] };
 
       // Simulate concurrent requests
       const [result1, result2] = await Promise.all([handler(event, mockContext), handler(event, mockContext)]);

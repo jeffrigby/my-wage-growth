@@ -4,6 +4,7 @@
 
 import { VALIDATION, ERROR_MESSAGES, DEFAULT_PAY_FREQUENCY } from '../constants';
 import type { EntryMode, ImportWageEntryPayload, PayFrequency } from '../types';
+import { toDateOnly } from './dates';
 
 export interface ParsedRow {
   rowNumber: number;
@@ -441,7 +442,7 @@ export function convertToWageEntries(
       }
 
       return {
-        date: parsedDate.toISOString(),
+        date: toDateOnly(parsedDate),
         amount: row.amount,
         label: row.label,
         entryType: detectedMode === 'annual' ? 'annual-simple' as const : 'point-in-time' as const,

@@ -51,6 +51,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-us-cpi-refresh
+            Description: Refresh US CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -94,6 +103,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-canadian-cpi-refresh
+            Description: Refresh Canadian CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -135,6 +153,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-uk-cpi-refresh
+            Description: Refresh UK CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
