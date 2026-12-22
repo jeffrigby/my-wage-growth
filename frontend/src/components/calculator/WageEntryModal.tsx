@@ -80,11 +80,14 @@ export const WageEntryModal: React.FC = () => {
     } else {
       const year = entryMode === 'annual' ? parseInt(date) : parseDateOnly(date).getFullYear();
 
-      if (dateRange) {
+      // Unreadable dates must never be saved: the table can't render them
+      if (isNaN(year) || year > 9999) {
+        newErrors.date = 'Enter a four-digit year';
+      } else if (dateRange) {
         if (year < dateRange.minYear) {
           newErrors.date = `CPI data available from ${dateRange.minYear}`;
         }
-      } else if (isNaN(year) || year < VALIDATION.MIN_YEAR) {
+      } else if (year < VALIDATION.MIN_YEAR) {
         newErrors.date = `Year must be ${VALIDATION.MIN_YEAR} or later`;
       }
 
