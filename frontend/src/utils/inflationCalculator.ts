@@ -2,6 +2,21 @@ import type { CPIData, TableSettings, PayFrequency, WageEntry } from '../types';
 import { PAY_FREQUENCIES, DEFAULT_PAY_FREQUENCY } from '../constants';
 import { parseDateOnly } from './dates';
 
+/** True for a year's pay, false for a single paycheck. */
+export const isAnnual = (entry: Pick<WageEntry, 'entryType'>): boolean => entry.entryType !== 'point-in-time';
+
+// Sorting 1,300+ months for every lookup adds up, and CPI data never changes once loaded
+const sortedMonths = new WeakMap<CPIData['months'], string[]>();
+
+const getSortedMonths = ({ months }: CPIData): string[] => {
+  let sorted = sortedMonths.get(months);
+  if (!sorted) {
+    sorted = Object.keys(months).sort();
+    sortedMonths.set(months, sorted);
+  }
+  return sorted;
+};
+
 /**
  * Calculate the annual average CPI for a given year
  */
@@ -42,7 +57,7 @@ export const getCPIForDate = (
   const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
   
   // Get all available months sorted
-  const availableMonths = Object.keys(cpiData.months).sort();
+  const availableMonths = getSortedMonths(cpiData);
   if (availableMonths.length === 0) return null;
   
   const latestMonth = availableMonths[availableMonths.length - 1];
@@ -129,7 +144,7 @@ export const getCPIForDate = (
  * Get the latest available CPI date and value
  */
 export const getLatestCPI = (cpiData: CPIData): { date: string; value: number } | null => {
-  const months = Object.keys(cpiData.months).sort();
+  const months = getSortedMonths(cpiData);
   if (months.length === 0) return null;
   
   const latestMonth = months[months.length - 1];
@@ -240,7 +255,5 @@ export function annualizeAmount(amount: number, payFrequency?: PayFrequency): nu
 export function getAnnualizedAmount(
   entry: Pick<WageEntry, 'amount' | 'entryType' | 'payFrequency'>
 ): number {
-  return entry.entryType === 'point-in-time'
-    ? annualizeAmount(entry.amount, entry.payFrequency)
-    : entry.amount;
+  return isAnnual(entry) ? entry.amount : annualizeAmount(entry.amount, entry.payFrequency);
 }

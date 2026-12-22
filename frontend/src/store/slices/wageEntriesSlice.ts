@@ -109,8 +109,6 @@ const wageEntriesSlice = createSlice({
         date: entry.date,
         amount: entry.amount,
         entryType: 'annual-simple',
-        payFrequency: entry.payFrequency,
-        label: entry.label,
         createdAt: new Date().toISOString()
       }));
       sortByDate(state.entries);

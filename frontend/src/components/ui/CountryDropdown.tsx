@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { setCountry } from '../../store/slices/wageEntriesSlice';
 import { COUNTRIES } from '../../constants';
+import { Icon } from './Icon';
 import type { Country } from '../../types';
 
 export const CountryDropdown: React.FC = () => {
@@ -26,6 +27,7 @@ export const CountryDropdown: React.FC = () => {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
+      if (isOpen) e.stopPropagation();
       setIsOpen(false);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -59,17 +61,7 @@ export const CountryDropdown: React.FC = () => {
       >
         <span>{countryInfo.flag}</span>
         <span className="font-medium text-secondary">{countryInfo.currencySymbol}</span>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className={`text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
-        >
-          <path d="M3 4.5l3 3 3-3" />
-        </svg>
+        <Icon name="chevron" size={14} className={`text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       <AnimatePresence>

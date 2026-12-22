@@ -3,71 +3,62 @@ import toast from 'react-hot-toast';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { updateTableSettings } from '../../store/slices/wageEntriesSlice';
 import { Modal } from '../ui/Modal';
-import type { TableSettings as TableSettingsType } from '../../types';
 
 interface TableSettingsProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+const OPTIONS = [
+  {
+    value: 'annual-average',
+    name: 'Average for the year (recommended)',
+    help: 'Matches pay you received throughout the year.',
+    confirmation: 'Using average prices for each year',
+  },
+  {
+    value: 'december',
+    name: 'December',
+    help: 'Matches your buying power at the end of the year.',
+    confirmation: 'Using December prices for each year',
+  },
+] as const;
+
 export const TableSettings: React.FC<TableSettingsProps> = ({ isOpen, onClose }) => {
   const dispatch = useAppDispatch();
-  const currentSettings = useAppSelector(state => state.wageEntries.tableSettings);
+  const current = useAppSelector(state => state.wageEntries.tableSettings.cpiCalculationType);
 
-  const handleChange = (value: TableSettingsType['cpiCalculationType']) => {
+  const handleChange = ({ value, confirmation }: (typeof OPTIONS)[number]) => {
     dispatch(updateTableSettings({ cpiCalculationType: value }));
-    toast.success(value === 'annual-average' ? 'Using average prices for each year' : 'Using December prices for each year');
-    setTimeout(() => onClose(), 300); // Brief delay for user feedback
+    toast.success(confirmation);
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Calculation settings"
-    >
-      <div className="px-6 pt-4 pb-6 space-y-5">
-        {/* CPI Calculation Method */}
-        <div className="space-y-3">
-          <p id="cpi-method" className="text-secondary">Which prices should stand for a year of pay?</p>
-          <div role="radiogroup" aria-labelledby="cpi-method" className="space-y-2">
-            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-muted has-checked:border-primary has-checked:bg-primary-light transition-colors cursor-pointer">
-              <input
-                type="radio"
-                name="cpiCalculationType"
-                value="annual-average"
-                checked={currentSettings.cpiCalculationType === 'annual-average'}
-                onChange={() => handleChange('annual-average')}
-                className="mt-1.5 accent-(--primary)"
-              />
-              <div className="flex-1">
-                <div className="font-medium">Average for the year (recommended)</div>
-                <div className="text-sm text-secondary">
-                  Matches pay you received throughout the year.
-                </div>
-              </div>
-            </label>
-
-            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-muted has-checked:border-primary has-checked:bg-primary-light transition-colors cursor-pointer">
-              <input
-                type="radio"
-                name="cpiCalculationType"
-                value="december"
-                checked={currentSettings.cpiCalculationType === 'december'}
-                onChange={() => handleChange('december')}
-                className="mt-1.5 accent-(--primary)"
-              />
-              <div className="flex-1">
-                <div className="font-medium">December</div>
-                <div className="text-sm text-secondary">
-                  Matches your buying power at the end of the year.
-                </div>
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <p className="text-sm text-muted">Paychecks always use the price index for their own month.</p>
+    <Modal isOpen={isOpen} onClose={onClose} title="Calculation settings">
+      <fieldset className="space-y-3 px-6 pt-4">
+        <legend className="float-left mb-3 text-secondary">Which prices should stand for a year of pay?</legend>
+        {OPTIONS.map(option => (
+          <label
+            key={option.value}
+            className="clear-both flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 hover:border-muted has-checked:border-primary has-checked:bg-primary-light"
+          >
+            <input
+              type="radio"
+              name="cpiCalculationType"
+              checked={current === option.value}
+              onChange={() => handleChange(option)}
+              className="mt-1.5 accent-(--primary)"
+            />
+            <span>
+              <span className="block font-medium">{option.name}</span>
+              <span className="block text-sm text-secondary">{option.help}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex items-center justify-between gap-4 px-6 pt-4 pb-6">
+        <p className="text-sm text-muted">Paychecks always use prices from their own month.</p>
+        <button onClick={onClose} className="btn-primary">Done</button>
       </div>
     </Modal>
   );

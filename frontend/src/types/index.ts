@@ -128,16 +128,6 @@ export interface ValidationErrors {
   general?: string;
 }
 
-// Chart data point
-export interface ChartDataPoint {
-  date: string;
-  year: number;
-  nominalWage: number;
-  realWage: number;
-  cpi: number;
-  label?: string;
-}
-
 // Country metadata
 export interface CountryMetadata {
   code: Country;
@@ -153,8 +143,6 @@ export interface CountryMetadata {
 export interface SampleEntry {
   date: string; // YYYY-MM-DD
   amount: number;
-  label?: string;
-  payFrequency?: PayFrequency;
 }
 
 // Redux action payload types

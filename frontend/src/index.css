@@ -70,8 +70,6 @@
 
   --color-primary: var(--primary);
   --color-primary-light: var(--primary-light);
-  --color-on-primary: var(--on-primary);
-  --color-background: var(--background);
   --color-surface: var(--surface);
   --color-subtle: var(--border-light);
   --color-border: var(--border);

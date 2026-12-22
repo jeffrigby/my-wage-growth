@@ -33,7 +33,7 @@ const calculateDateRange = (cpiData: CPIData): CPIDateRange => {
 // Async thunk for fetching CPI data with optional series support
 export const fetchCPIData = createAsyncThunk(
   'cpi/fetchCPIData',
-  async ({ country, series, forceRefresh = false }: { country: Country; series?: string; forceRefresh?: boolean }, { rejectWithValue }) => {
+  async ({ country, series }: { country: Country; series?: string }, { rejectWithValue }) => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.REQUEST_TIMEOUT);
@@ -47,7 +47,7 @@ export const fetchCPIData = createAsyncThunk(
         signal: controller.signal,
         // The files carry no Cache-Control header, so by default a browser may reuse an old
         // copy for weeks. 'no-cache' asks the server first and gets a 304 if nothing changed.
-        cache: forceRefresh ? 'no-store' : 'no-cache',
+        cache: 'no-cache',
         headers: { 'Accept': 'application/json' }
       });
       

@@ -21,7 +21,10 @@ const ModalPanel: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, chil
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
+      if (event.key === 'Escape') {
+        event.stopPropagation(); // Close the dialog only, not what is behind it
+        onCloseRef.current();
+      }
       if (event.key !== 'Tab' || !panel) return;
 
       const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item => item.offsetParent);
@@ -33,9 +36,9 @@ const ModalPanel: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, chil
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
       document.body.style.overflow = '';
       opener?.focus();
     };

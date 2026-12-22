@@ -7,8 +7,9 @@ import { closeWageEntryModal } from '../../store/slices/uiSlice';
 import { selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
 import { Modal } from '../ui/Modal';
 import { COUNTRIES, VALIDATION, ERROR_MESSAGES, DATE_FORMATS, SUCCESS_MESSAGES, PAY_FREQUENCY_OPTIONS, DEFAULT_PAY_FREQUENCY } from '../../constants';
-import { annualizeAmount } from '../../utils/inflationCalculator';
+import { annualizeAmount, isAnnual } from '../../utils/inflationCalculator';
 import { parseDateOnly } from '../../utils/dates';
+import { formatMoney } from '../../utils/format';
 import type { EntryMode, PayFrequency } from '../../types';
 
 export const WageEntryModal: React.FC = () => {
@@ -42,8 +43,8 @@ export const WageEntryModal: React.FC = () => {
     setSyncedKey(openKey);
     if (isOpen) {
       if (editingEntry) {
-        setLocalEntryMode(editingEntry.entryType.includes('annual') ? 'annual' : 'paycheck');
-        setDate(editingEntry.entryType.includes('annual')
+        setLocalEntryMode(isAnnual(editingEntry) ? 'annual' : 'paycheck');
+        setDate(isAnnual(editingEntry)
           ? editingEntry.date.split('-')[0]
           : editingEntry.date);
         setAmount(editingEntry.amount.toString());
@@ -57,7 +58,7 @@ export const WageEntryModal: React.FC = () => {
         // Default to the most recent existing paycheck entry's frequency (YYYY-MM-DD dates
         // compare lexicographically, so a plain string comparison finds the latest).
         const mostRecent = entries
-          .filter(e => e.entryType === 'point-in-time' && e.payFrequency)
+          .filter(e => !isAnnual(e) && e.payFrequency)
           .reduce<typeof entries[number] | null>(
             (latest, e) => (!latest || e.date > latest.date ? e : latest),
             null
@@ -154,7 +155,7 @@ export const WageEntryModal: React.FC = () => {
   const parsedAmount = parseFloat(amount);
   const annualizedPreview =
     entryMode === 'paycheck' && Number.isFinite(parsedAmount) && parsedAmount > 0
-      ? Math.round(annualizeAmount(parsedAmount, payFrequency))
+      ? annualizeAmount(parsedAmount, payFrequency)
       : null;
 
   return (
@@ -294,7 +295,7 @@ export const WageEntryModal: React.FC = () => {
             </div>
             {annualizedPreview !== null && (
               <p className="text-xs text-muted">
-                ≈ {countryInfo.currencySymbol}{annualizedPreview.toLocaleString('en-US')}/yr
+                ≈ {formatMoney(annualizedPreview, country)}/yr
               </p>
             )}
           </div>

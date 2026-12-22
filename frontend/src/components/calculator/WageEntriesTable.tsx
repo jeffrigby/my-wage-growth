@@ -9,14 +9,14 @@ import { COUNTRIES, DATE_FORMATS, SUCCESS_MESSAGES } from '../../constants';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { parseDateOnly } from '../../utils/dates';
 import { formatMoney } from '../../utils/format';
-import { describePeriod, getEntryMetrics } from '../../utils/wageSummary';
+import { formatEntryDate, getEntryMetrics } from '../../utils/wageSummary';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
 import { Tooltip } from '../ui/Tooltip';
 import { CalculationDetails } from './CalculationDetails';
 import { CSVImportModal } from './CSVImportModal';
 import { TableSettings } from './TableSettings';
-import { WageEntryListItem, WageEntryTableRow, type WageEntryRowProps } from './WageEntryRow';
+import { WageEntryListItem, WageEntryTableRow } from './WageEntryRow';
 
 const COLUMNS = [
   { name: 'Gross pay', help: 'Your pay before tax, as entered. Paychecks also show the yearly equivalent.' },
@@ -54,8 +54,7 @@ export const WageEntriesTable: React.FC = () => {
   useEffect(() => {
     if (!expandedId) return;
     const handleEscape = (event: KeyboardEvent) => {
-      // An open dialog handles Escape itself, and returns focus to a button in this row
-      if (event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) setExpandedId(null);
+      if (event.key === 'Escape') setExpandedId(null);
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
@@ -75,7 +74,7 @@ export const WageEntriesTable: React.FC = () => {
 
   const handleRefreshCPIData = () => {
     const loadingToast = toast.loading('Refreshing inflation data');
-    dispatch(fetchCPIData({ country, forceRefresh: true }))
+    dispatch(fetchCPIData({ country }))
       .unwrap()
       .then(() => {
         toast.success('Inflation data refreshed', { id: loadingToast });
@@ -89,18 +88,21 @@ export const WageEntriesTable: React.FC = () => {
       });
   };
 
-  const rows = metrics.map((entryMetrics): WageEntryRowProps & { key: string } => {
+  const Row = isWide ? WageEntryTableRow : WageEntryListItem;
+  const rows = metrics.map(entryMetrics => {
     const { id } = entryMetrics.entry;
-    return {
-      key: id,
-      metrics: entryMetrics,
-      country,
-      isExpanded: expandedId === id,
-      onToggle: () => setExpandedId(expandedId === id ? null : id),
-      onShowDetails: cpiData ? () => setDetailsId(id) : undefined,
-      onEdit: () => dispatch(openWageEntryModal(id)),
-      onDelete: () => setDeletingId(id),
-    };
+    return (
+      <Row
+        key={id}
+        metrics={entryMetrics}
+        country={country}
+        isExpanded={expandedId === id}
+        onToggle={() => setExpandedId(expandedId === id ? null : id)}
+        onShowDetails={cpiData ? () => setDetailsId(id) : undefined}
+        onEdit={() => dispatch(openWageEntryModal(id))}
+        onDelete={() => setDeletingId(id)}
+      />
+    );
   });
 
   return (
@@ -145,16 +147,16 @@ export const WageEntriesTable: React.FC = () => {
               ))}
             </tr>
           </thead>
-          <tbody>{rows.map(({ key, ...row }) => <WageEntryTableRow key={key} {...row} />)}</tbody>
+          <tbody>{rows}</tbody>
         </table>
       ) : (
-        <ul>{rows.map(({ key, ...row }) => <WageEntryListItem key={key} {...row} />)}</ul>
+        <ul>{rows}</ul>
       ))}
 
       <div className="mt-6 flex items-start justify-between gap-4 border-t border-border pt-4 text-sm text-muted">
         <p>
           Prices: {COUNTRIES[country].cpiSource}
-          {cpiDateRange && `, through ${format(parseDateOnly(cpiDateRange.maxDate), 'MMMM yyyy')}`}.
+          {cpiDateRange && `, through ${format(parseDateOnly(cpiDateRange.maxDate), DATE_FORMATS.DISPLAY_LONG_MONTH)}`}.
           {hasEntries && entryMode === 'annual' &&
             ` Years use ${calculationType === 'annual-average' ? 'average prices for the year' : 'December prices'}.`}
         </p>
@@ -183,18 +185,16 @@ export const WageEntriesTable: React.FC = () => {
         onCancel={() => setDeletingId(null)}
         title="Delete this entry?"
         message={deleting
-          ? `${formatMoney(deleting.amount, country)} from ${entryMode === 'annual' ? describePeriod(deleting) : format(parseDateOnly(deleting.date), DATE_FORMATS.DISPLAY)}. You can’t undo it.`
+          ? `${formatMoney(deleting.amount, country)} from ${formatEntryDate(deleting)}. You can’t undo it.`
           : ''}
         confirmText="Delete"
       />
       <TableSettings isOpen={openDialog === 'settings'} onClose={closeDialog} />
       <CSVImportModal isOpen={openDialog === 'import'} onClose={closeDialog} />
-      {details && (
+      {details && cpiData && (
         <CalculationDetails
-          isOpen
           onClose={() => setDetailsId(null)}
-          entry={details.entry}
-          previousEntry={details.previousEntry}
+          metrics={details}
           cpiData={cpiData}
           calculationType={calculationType}
           country={country}

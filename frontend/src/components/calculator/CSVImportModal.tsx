@@ -2,8 +2,9 @@ import React, { useState, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { importEntries, setEntryMode } from '../../store/slices/wageEntriesSlice';
+import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
-import { COUNTRIES, VALIDATION, PAY_FREQUENCIES } from '../../constants';
+import { VALIDATION, PAY_FREQUENCIES } from '../../constants';
 import {
   parseCSV,
   checkEntryModeConflict,
@@ -13,6 +14,7 @@ import {
   type ParseResult,
   type ParsedRow
 } from '../../utils/csvParser';
+import { formatMoney } from '../../utils/format';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -24,7 +26,6 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
   const entries = useAppSelector(state => state.wageEntries.entries);
   const country = useAppSelector(state => state.wageEntries.country);
   const entryMode = useAppSelector(state => state.wageEntries.entryMode);
-  const countryInfo = COUNTRIES[country];
 
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -143,9 +144,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
     }
   };
 
-  const formatAmount = (amount: number) => {
-    return `${countryInfo.currencySymbol}${amount.toLocaleString()}`;
-  };
+  const formatAmount = (amount: number) => formatMoney(amount, country, Number.isInteger(amount) ? 0 : 2);
 
   const getModeLabel = (mode: 'annual' | 'paycheck' | 'mixed' | null) => {
     if (mode === 'annual') return 'Annual salary entries';
@@ -173,9 +172,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
               onClick={() => handleDownloadTemplate('annual')}
               className="btn-secondary "
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
+              <Icon name="download" />
               Annual template
             </button>
             <button
@@ -183,9 +180,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
               onClick={() => handleDownloadTemplate('paycheck')}
               className="btn-secondary "
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
+              <Icon name="download" />
               Paycheck template
             </button>
           </div>
@@ -379,7 +374,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
                   !!modeConflict ||
                   parseResult.detectedMode === 'mixed'
                 }
-                className="flex-1 btn-primary px-3 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 btn-primary px-3 py-2.5"
               >
                 Import {importableCount} {importableCount === 1 ? 'entry' : 'entries'}
               </button>

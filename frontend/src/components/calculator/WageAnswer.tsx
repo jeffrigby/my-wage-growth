@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { loadSampleData } from '../../store/slices/wageEntriesSlice';
@@ -17,7 +17,8 @@ import {
 } from '../../utils/wageSummary';
 
 // Recharts is large, so the page can render its text before the chart code arrives
-const WageChart = lazy(() => import('./WageChart'));
+const loadChart = () => import('./WageChart');
+const WageChart = lazy(loadChart);
 
 /** The page's opening: the answer in words, then the chart behind it. */
 export const WageAnswer: React.FC = () => {
@@ -26,6 +27,11 @@ export const WageAnswer: React.FC = () => {
   const country = useAppSelector(state => state.wageEntries.country);
   const calculationType = useAppSelector(state => state.wageEntries.tableSettings.cpiCalculationType);
   const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
+
+  // Fetch the chart code alongside the CPI data instead of after it
+  useEffect(() => {
+    loadChart().catch(() => {}); // Rendering the chart retries and reports a failure
+  }, []);
 
   const isExample = entries.length === 0;
   const sample = SAMPLE_DATA[country];
@@ -42,7 +48,7 @@ export const WageAnswer: React.FC = () => {
   );
 
   const money = (amount: number) => formatMoney(amount, country);
-  const summary = isExample ? null : getWageSummary(entries, cpiData, calculationType);
+  const summary = getWageSummary(entries, cpiData, calculationType);
 
   let headline = 'Is your salary keeping up?';
   let body = 'Add what you earned in two or more years. You’ll see whether your raises beat rising prices, and by how much.';
@@ -60,7 +66,7 @@ export const WageAnswer: React.FC = () => {
       ? `Your ${describePeriod(only)} pay is worth ${money(todaysValue)} a year in today’s money.`
       : 'Your pay needs a second date to compare with.';
   } else if (!isExample) {
-    body = 'Loading inflation data for your entries.';
+    body = 'Your results appear here once inflation data has loaded.';
   }
 
   const [from, to] = [sample[0], sample[sample.length - 1]];

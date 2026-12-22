@@ -9,16 +9,16 @@ import {
   getAnnualizedAmount,
   getCPIForDate,
   getLatestCPI,
+  isAnnual,
 } from './inflationCalculator';
 
 type CalculationType = TableSettings['cpiCalculationType'];
-
-export const isAnnual = (entry: WageEntry): boolean => entry.entryType !== 'point-in-time';
 
 export interface EntryMetrics {
   entry: WageEntry;
   previousEntry?: WageEntry;
   todaysValue: number | null;
+  previousTodaysValue: number | null;
   nominalChange: number | null;
   inflationRate: number | null;
   realChange: number | null;
@@ -37,19 +37,22 @@ export const getEntryMetrics = (
   return entries.map((entry, index) => {
     const previousEntry = entries[index - 1];
     const todaysValue = todaysValues[index];
-    const previousValue = todaysValues[index - 1];
+    const previousTodaysValue = todaysValues[index - 1] ?? null;
 
     return {
       entry,
       previousEntry,
       todaysValue,
+      previousTodaysValue,
       nominalChange: previousEntry
         ? calculatePercentageChange(getAnnualizedAmount(entry), getAnnualizedAmount(previousEntry))
         : null,
       inflationRate: previousEntry && cpiData
         ? calculateInflationRate(previousEntry.date, entry.date, cpiData, isAnnual(entry), calculationType)
         : null,
-      realChange: todaysValue && previousValue ? calculatePercentageChange(todaysValue, previousValue) : null,
+      realChange: todaysValue && previousTodaysValue
+        ? calculatePercentageChange(todaysValue, previousTodaysValue)
+        : null,
     };
   });
 };
@@ -98,7 +101,11 @@ export const getWageSummary = (
 
 /** Name an entry's period in a sentence: "2024", or "March 2024" for a paycheck. */
 export const describePeriod = (entry: WageEntry): string =>
-  format(parseDateOnly(entry.date), isAnnual(entry) ? DATE_FORMATS.DISPLAY_YEAR_ONLY : 'MMMM yyyy');
+  format(parseDateOnly(entry.date), isAnnual(entry) ? DATE_FORMATS.DISPLAY_YEAR_ONLY : DATE_FORMATS.DISPLAY_LONG_MONTH);
+
+/** An entry's date on its own: "2024", or "Mar 01, 2024" for a paycheck. */
+export const formatEntryDate = (entry: WageEntry): string =>
+  format(parseDateOnly(entry.date), isAnnual(entry) ? DATE_FORMATS.DISPLAY_YEAR_ONLY : DATE_FORMATS.DISPLAY);
 
 /** Changes this small round to 0% and read as "about the same" */
 const isFlat = (percent: number): boolean => Math.abs(percent) < 0.5;

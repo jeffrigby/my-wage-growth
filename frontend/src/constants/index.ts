@@ -66,31 +66,10 @@ export const DATE_FORMATS = {
   DISPLAY: 'MMM dd, yyyy',
   DISPLAY_YEAR_ONLY: 'yyyy',
   DISPLAY_MONTH_YEAR: 'MMM yyyy',
+  DISPLAY_LONG_MONTH: 'MMMM yyyy',
   ISO: 'yyyy-MM-dd',
   API_MONTH: 'yyyy-MM',
   CHART_LABEL: 'MMM yy'
-} as const;
-
-// Currency formatting options
-export const CURRENCY_FORMAT_OPTIONS: Record<string, Intl.NumberFormatOptions> = {
-  USD: {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  },
-  CAD: {
-    style: 'currency',
-    currency: 'CAD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  },
-  GBP: {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }
 } as const;
 
 // Validation constants
@@ -127,15 +106,6 @@ export const CPI_SERIES_MAPPING: Record<string, string> = {
   UK: 'CPI_UK_ALL'
 } as const;
 
-// Breakpoint values (should match Tailwind config)
-export const BREAKPOINTS = {
-  SM: 640,
-  MD: 768,
-  LG: 1024,
-  XL: 1280,
-  '2XL': 1536
-} as const;
-
 // Error messages
 export const ERROR_MESSAGES = {
   NETWORK_ERROR: 'Unable to connect to the server. Please check your internet connection.',
@@ -160,7 +130,6 @@ export const SUCCESS_MESSAGES = {
   ENTRY_DELETED: 'Entry deleted',
   ALL_ENTRIES_CLEARED: 'All entries cleared',
   DATA_SHARED: 'Share link copied to clipboard.',
-  SAMPLE_DATA_LOADED: 'Sample data loaded. You can now see how the calculator works!',
   THEME_CHANGED: 'Theme updated successfully.',
   CSV_IMPORTED: 'Wage entries imported successfully.'
 } as const;
@@ -188,14 +157,4 @@ export const SAMPLE_DATA = {
     { date: '2023-01-01', amount: 43000 },
     { date: '2024-01-01', amount: 46000 }
   ]
-} as const;
-
-// Feature flags for development
-export const FEATURE_FLAGS = {
-  ENABLE_ADVANCED_CHARTS: false,
-  ENABLE_CSV_IMPORT: true,
-  ENABLE_CSV_EXPORT: false,
-  ENABLE_PDF_REPORTS: false,
-  ENABLE_MULTIPLE_CURRENCIES: false,
-  ENABLE_BETA_FEATURES: false
 } as const;

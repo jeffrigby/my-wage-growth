@@ -54,7 +54,6 @@ export const useCPIData = (country: Country) => {
   return {
     cpiData,
     dateRange,
-    loading,
     error,
     retry,
     refresh,

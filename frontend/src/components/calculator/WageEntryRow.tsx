@@ -1,13 +1,11 @@
 import React from 'react';
-import { format } from 'date-fns';
-import { DATE_FORMATS, PAY_FREQUENCIES } from '../../constants';
+import { PAY_FREQUENCIES } from '../../constants';
 import { Icon } from '../ui/Icon';
-import { parseDateOnly } from '../../utils/dates';
 import { formatMoney } from '../../utils/format';
-import { formatPercentage, getAnnualizedAmount, getEntryPayFrequency, getPercentageColorClass } from '../../utils/inflationCalculator';
-import { isAnnual, type EntryMetrics } from '../../utils/wageSummary';
+import { formatPercentage, getAnnualizedAmount, getEntryPayFrequency, getPercentageColorClass, isAnnual } from '../../utils/inflationCalculator';
+import { formatEntryDate, type EntryMetrics } from '../../utils/wageSummary';
 
-export interface WageEntryRowProps {
+interface WageEntryRowProps {
   metrics: EntryMetrics;
   country: string;
   isExpanded: boolean;
@@ -20,7 +18,7 @@ export interface WageEntryRowProps {
 const describe = ({ metrics: { entry, todaysValue }, country }: WageEntryRowProps) => {
   const annual = isAnnual(entry);
   return {
-    date: format(parseDateOnly(entry.date), annual ? DATE_FORMATS.DISPLAY_YEAR_ONLY : DATE_FORMATS.DISPLAY),
+    date: formatEntryDate(entry),
     pay: formatMoney(entry.amount, country),
     payNote: annual
       ? null
