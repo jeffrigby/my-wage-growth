@@ -147,13 +147,8 @@ export const lambdaHandler = async (event: CpiExportEvent, context: Context): Pr
     };
   } catch (error) {
     logger.error('Error downloading Canadian CPI data', { error, event, context });
-    return {
-      status: 'error',
-      message: 'Failed to download Canadian CPI data',
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-  } finally {
-    // Clean up resources if needed
+    // Rethrow so Lambda records a failed invocation: it retries scheduled runs and counts the error
+    throw error;
   }
 };
 

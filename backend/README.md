@@ -26,9 +26,8 @@ Data is stored in S3 and served through CloudFront for the frontend application.
    - Processes CSV data
 
 3. **GetUKCPIDataFunction** - Fetches UK CPI data from ONS
-   - Retrieves 12 CPIH series
-   - Processes Excel files with streaming
-   - Handles complex data transformations
+   - Retrieves 13 CPIH series, one request per series, from the ONS time series pages (MM23 dataset)
+   - No authentication required
 
 ### Infrastructure Components
 

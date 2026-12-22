@@ -33,8 +33,6 @@ export type CPILambdaResponse = {
   bucket?: string;
   keys?: string[];
   rawKeys?: string[];
-  error?: string;
-  data?: MultiSeriesSimplifiedCpiData;
 };
 
 export interface DataValidationResult {
@@ -349,6 +347,13 @@ export async function saveProcessedCpiData<T>(
   for (const series of seriesIds) {
     const simplifiedSeriesData = simplifiedData.series[String(series.enumValue)];
     const s3Key = `cpi/processed/${country}/${series.key}.json`;
+
+    // Keep the last good file rather than replacing it with an empty one
+    if (Object.keys(simplifiedSeriesData.months).length === 0) {
+      logger.error(`No ${dataSourceName} data for series, keeping the existing file`, { key: s3Key });
+      continue;
+    }
+
     keys.push(s3Key);
 
     logger.info(`Uploading ${dataSourceName} CPI data to S3`, {

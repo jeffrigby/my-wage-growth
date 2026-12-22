@@ -203,11 +203,7 @@ describe('get-us-cpi-data handler tests', () => {
       s3Mock.on(PutObjectCommand).resolves({});
 
       const event = { seriesIds: ['CPI_U_ALL'] };
-      const result = await handler(event, mockContext);
-
-      // Empty data now fails validation (critical error: no data returned)
-      expect(result.status).toBe('error');
-      expect(result.error).toContain('No CPI data returned from API');
+      await expect(handler(event, mockContext)).rejects.toThrow('No CPI data returned from API');
     });
   });
 
@@ -216,13 +212,7 @@ describe('get-us-cpi-data handler tests', () => {
       mockGetAppConfig.mockResolvedValue({});
 
       const event = {};
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'BLS API key is not set',
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('BLS API key is not set');
 
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(s3Mock.commandCalls(PutObjectCommand)).toHaveLength(0);
@@ -232,13 +222,7 @@ describe('get-us-cpi-data handler tests', () => {
       fetchSpy.mockRejectedValue(new Error('Network error'));
 
       const event = {};
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: expect.stringContaining('Network error'),
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('Network error');
 
       expect(s3Mock.commandCalls(PutObjectCommand)).toHaveLength(0);
     }, 10000);
@@ -247,13 +231,7 @@ describe('get-us-cpi-data handler tests', () => {
       fetchSpy.mockImplementation(() => createMockFetchResponse({ error: 'Rate limit exceeded' }, false, 429));
 
       const event = {};
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: expect.stringContaining('429'),
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('429');
     }, 10000);
 
     it('should handle S3 upload errors', async () => {
@@ -282,26 +260,14 @@ describe('get-us-cpi-data handler tests', () => {
       s3Mock.on(PutObjectCommand).rejects(new Error('S3 Access Denied'));
 
       const event = {};
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'S3 Access Denied',
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('S3 Access Denied');
     });
 
     it('should handle AppConfig errors', async () => {
       mockGetAppConfig.mockRejectedValue(new Error('Configuration not found'));
 
       const event = {};
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download CPI data',
-        error: 'Configuration not found',
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('Configuration not found');
     });
   });
 

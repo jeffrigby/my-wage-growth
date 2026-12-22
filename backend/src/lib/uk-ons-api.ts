@@ -1,26 +1,15 @@
-import { setTimeout } from 'node:timers/promises';
-
 interface OnsConfig {
   baseUrl?: string;
   retryAttempts?: number;
 }
 
-interface OnsDatasetInfo {
-  links: {
-    latest_version: {
-      id: string;
-    };
-  };
-}
-
-interface CsvRecord {
-  v4_0: string;
-  'mmm-yy': string;
-  Time: string;
-  'uk-only': string;
-  Geography: string;
-  cpih1dim1aggid: string;
-  Aggregate: string;
+interface OnsTimeSeries {
+  months: Array<{
+    date: string; // "2026 NOV"
+    value: string;
+    year: string;
+    month: string; // "November"
+  }>;
 }
 
 export interface CpiDataPoint {
@@ -34,22 +23,23 @@ export interface CpiDataPoint {
 }
 
 /**
- * CPI series IDs for UK ONS CPIH data
+ * ONS time series IDs (CDIDs) for the CPIH indices, 2015=100, in the MM23 dataset.
+ * The cpih01 dataset on the ONS beta API holds the same data but stopped updating in February 2026.
  */
 export enum CpiSeriesIdUK {
-  CPI_UK_ALL = 'CP00',
-  CPI_UK_FOOD = 'CP01',
-  CPI_UK_ALCOHOL_TOBACCO = 'CP02',
-  CPI_UK_CLOTHING = 'CP03',
-  CPI_UK_HOUSING = 'CP04',
-  CPI_UK_HOUSEHOLD = 'CP05',
-  CPI_UK_HEALTH = 'CP06',
-  CPI_UK_TRANSPORT = 'CP07',
-  CPI_UK_COMMUNICATION = 'CP08',
-  CPI_UK_RECREATION = 'CP09',
-  CPI_UK_EDUCATION = 'CP10',
-  CPI_UK_RESTAURANTS = 'CP11',
-  CPI_UK_MISCELLANEOUS = 'CP12',
+  CPI_UK_ALL = 'L522',
+  CPI_UK_FOOD = 'L523',
+  CPI_UK_ALCOHOL_TOBACCO = 'L524',
+  CPI_UK_CLOTHING = 'L525',
+  CPI_UK_HOUSING = 'L5PG',
+  CPI_UK_HOUSEHOLD = 'L527',
+  CPI_UK_HEALTH = 'L528',
+  CPI_UK_TRANSPORT = 'L529',
+  CPI_UK_COMMUNICATION = 'L52A',
+  CPI_UK_RECREATION = 'L52B',
+  CPI_UK_EDUCATION = 'L52C',
+  CPI_UK_RESTAURANTS = 'L52D',
+  CPI_UK_MISCELLANEOUS = 'L52E',
 }
 
 /**
@@ -57,110 +47,61 @@ export enum CpiSeriesIdUK {
  */
 function getConfig(config: OnsConfig = {}): Required<OnsConfig> {
   return {
-    baseUrl: 'https://api.beta.ons.gov.uk/v1',
+    baseUrl: 'https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries',
     retryAttempts: 3,
     ...config,
   };
 }
 
-/**
- * Converts ONS time format (mmm-yy) to a JavaScript Date object
- */
-function parseOnsDate(timeLabel: string): Date | null {
-  try {
-    // Format is like "Apr-25", "Feb-21", etc.
-    const [monthStr, yearStr] = timeLabel.split('-');
-    const yearNum = parseInt(yearStr);
-
-    // Handle 2-digit year conversion: assume years 50+ are 19xx, years <50 are 20xx
-    const year = yearNum >= 50 ? 1900 + yearNum : 2000 + yearNum;
-
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-    const monthIndex = months.indexOf(monthStr);
-    if (monthIndex === -1) return null;
-
-    return new Date(year, monthIndex, 1);
-  } catch {
-    return null;
-  }
-}
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /**
- * Fetches and parses CSV data from ONS API
+ * Fetches the full monthly history of one ONS time series, with retries
  */
-async function fetchCsvData(config: Required<OnsConfig>): Promise<CpiDataPoint[]> {
+async function fetchSeries(config: Required<OnsConfig>, seriesId: CpiSeriesIdUK): Promise<CpiDataPoint[]> {
   const { default: pRetry } = await import('p-retry');
-  const { parse } = await import('csv-parse');
 
   return pRetry(
     async () => {
-      // Get the latest version info first
-      const versionResponse = await fetch(`${config.baseUrl}/datasets/cpih01`);
-      if (!versionResponse.ok) {
-        throw new Error(`Failed to get dataset info: ${versionResponse.status}`);
-      }
-
-      const versionData = (await versionResponse.json()) as OnsDatasetInfo;
-      const latestVersionId = versionData.links.latest_version.id;
-
-      // Now get the CSV download URL
-      const csvUrl = `https://download.ons.gov.uk/downloads/datasets/cpih01/editions/time-series/versions/${latestVersionId}.csv`;
-
-      const response = await fetch(csvUrl, { redirect: 'follow' });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const csvText = await response.text();
-
-      // Parse CSV data
-      const records: CsvRecord[] = await new Promise((resolve, reject) => {
-        const output: CsvRecord[] = [];
-        const parser = parse(csvText, {
-          columns: true,
-          skip_empty_lines: true,
-        });
-
-        parser
-          .on('readable', function () {
-            let record;
-            while ((record = parser.read()) !== null) {
-              output.push(record);
-            }
-          })
-          .on('error', reject)
-          .on('end', () => resolve(output));
+      const response = await fetch(`${config.baseUrl}/${seriesId.toLowerCase()}/mm23/data`, {
+        signal: AbortSignal.timeout(15000),
       });
+      if (!response.ok) {
+        throw new Error(`ONS series ${seriesId}: HTTP ${response.status}: ${response.statusText}`);
+      }
 
-      // Transform CSV records to CpiDataPoint format
+      const { months } = (await response.json()) as OnsTimeSeries;
       const dataPoints: CpiDataPoint[] = [];
 
-      for (const record of records) {
-        // Skip if missing required fields
-        if (!record['Time'] || !record['cpih1dim1aggid'] || !record['v4_0']) {
-          continue;
-        }
-
-        const value = parseFloat(record['v4_0']);
-        if (isNaN(value)) continue;
-
-        const date = parseOnsDate(record['Time']);
-        if (!date) continue;
+      for (const { date: label, value: rawValue, year: rawYear, month } of months ?? []) {
+        const value = parseFloat(rawValue);
+        const year = parseInt(rawYear);
+        const monthIndex = MONTH_NAMES.indexOf(month);
+        if (isNaN(value) || isNaN(year) || monthIndex === -1) continue;
 
         dataPoints.push({
-          seriesId: record['cpih1dim1aggid'], // Use aggregate code (CP00, CP01, etc.)
-          year: date.getFullYear(),
-          period: record['mmm-yy'] || record['Time'],
-          periodName: record['Time'],
+          seriesId,
+          year,
+          period: label,
+          periodName: label,
           value,
-          date,
+          date: new Date(year, monthIndex, 1),
           footnotes: [],
         });
       }
-
-      // Rate limiting to be respectful to the API
-      await setTimeout(100);
 
       return dataPoints;
     },
@@ -174,22 +115,17 @@ async function fetchCsvData(config: Required<OnsConfig>): Promise<CpiDataPoint[]
 }
 
 /**
- * Fetches all CPI data for given series from ONS
- * Gets all available historical data for the specified series
+ * Fetches all available CPIH history for the given series from ONS
  */
 export async function fetchAllCpiData(seriesIds: CpiSeriesIdUK[]): Promise<CpiDataPoint[]> {
   const config = getConfig();
+  const allData: CpiDataPoint[] = [];
 
-  // Get all CSV data
-  const allData = await fetchCsvData(config);
-
-  // Filter for requested series
-  const requestedSeriesSet = new Set(seriesIds);
-
-  const filteredData = allData.filter((dataPoint) => {
-    return requestedSeriesSet.has(dataPoint.seriesId as CpiSeriesIdUK);
-  });
+  // One request per series, in sequence to be respectful to the ONS site
+  for (const seriesId of seriesIds) {
+    allData.push(...(await fetchSeries(config, seriesId)));
+  }
 
   // Return data sorted chronologically
-  return filteredData.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return allData.sort((a, b) => a.date.getTime() - b.date.getTime());
 }

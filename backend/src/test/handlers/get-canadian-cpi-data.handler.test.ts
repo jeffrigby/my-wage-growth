@@ -116,11 +116,9 @@ describe('get-canadian-cpi-data handler - unit tests', () => {
     it('should handle empty data as validation error', async () => {
       mockFetchAllCpiData.mockResolvedValue([]);
 
-      const result = await handler({ seriesIds: ['CPI_CA_ALL'] }, mockContext);
-
-      // Empty data now fails validation (critical error: no data returned)
-      expect(result.status).toBe('error');
-      expect(result.error).toContain('No CPI data returned from API');
+      await expect(handler({ seriesIds: ['CPI_CA_ALL'] }, mockContext)).rejects.toThrow(
+        'No CPI data returned from API',
+      );
     });
 
     it('should upload data to correct S3 paths', async () => {
@@ -151,24 +149,14 @@ describe('get-canadian-cpi-data handler - unit tests', () => {
       mockFetchAllCpiData.mockRejectedValue(new Error('HTTP 500: Internal Server Error'));
 
       const event = { seriesIds: ['CPI_CA_ALL'] };
-      const result = await handler(event, mockContext);
-
-      expect(result.status).toBe('error');
-      expect(result.message).toBe('Failed to download Canadian CPI data');
-      expect(result.error).toContain('HTTP 500');
+      await expect(handler(event, mockContext)).rejects.toThrow('HTTP 500');
     });
 
     it('should handle network errors', async () => {
       mockFetchAllCpiData.mockRejectedValue(new Error('Network error'));
 
       const event = { seriesIds: ['CPI_CA_ALL'] };
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download Canadian CPI data',
-        error: expect.stringContaining('Network error'),
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('Network error');
     });
 
     it('should handle S3 upload errors', async () => {
@@ -176,26 +164,14 @@ describe('get-canadian-cpi-data handler - unit tests', () => {
       mockPutS3Object.mockRejectedValue(new Error('S3 Access Denied'));
 
       const event = { seriesIds: ['CPI_CA_ALL'] };
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download Canadian CPI data',
-        error: 'S3 Access Denied',
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('S3 Access Denied');
     });
 
     it('should handle AppConfig errors', async () => {
       mockGetAppConfig.mockRejectedValue(new Error('Configuration not found'));
 
       const event = { seriesIds: ['CPI_CA_ALL'] };
-      const result = await handler(event, mockContext);
-
-      expect(result).toMatchObject({
-        status: 'error',
-        message: 'Failed to download Canadian CPI data',
-        error: 'Configuration not found',
-      });
+      await expect(handler(event, mockContext)).rejects.toThrow('Configuration not found');
     });
   });
 

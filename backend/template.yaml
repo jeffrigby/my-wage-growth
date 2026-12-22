@@ -51,6 +51,30 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        DailyRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-us-cpi-refresh
+            Description: Refresh US CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: |
+              {
+                "seriesIds": [
+                  "CPI_U_ALL",
+                  "CPI_U_FOOD",
+                  "CPI_U_ENERGY",
+                  "CPI_U_HOUSING",
+                  "CPI_U_TRANSPORTATION",
+                  "CPI_U_MEDICAL",
+                  "CPI_U_RECREATION",
+                  "CPI_U_EDUCATION",
+                  "CPI_U_APPAREL",
+                  "CPI_W_ALL",
+                  "CPI_U_CORE"
+                ]
+              }
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -94,6 +118,29 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        DailyRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-canadian-cpi-refresh
+            Description: Refresh Canadian CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: |
+              {
+                "seriesIds": [
+                  "CPI_CA_ALL",
+                  "CPI_CA_FOOD",
+                  "CPI_CA_SHELTER",
+                  "CPI_CA_HOUSEHOLD",
+                  "CPI_CA_CLOTHING",
+                  "CPI_CA_TRANSPORTATION",
+                  "CPI_CA_HEALTH",
+                  "CPI_CA_RECREATION",
+                  "CPI_CA_ALCOHOL_TOBACCO",
+                  "CPI_CA_CORE"
+                ]
+              }
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -135,6 +182,32 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        DailyRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-uk-cpi-refresh
+            Description: Refresh UK CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: |
+              {
+                "seriesIds": [
+                  "CPI_UK_ALL",
+                  "CPI_UK_FOOD",
+                  "CPI_UK_HOUSING",
+                  "CPI_UK_TRANSPORT",
+                  "CPI_UK_RECREATION",
+                  "CPI_UK_RESTAURANTS",
+                  "CPI_UK_CLOTHING",
+                  "CPI_UK_HOUSEHOLD",
+                  "CPI_UK_HEALTH",
+                  "CPI_UK_EDUCATION",
+                  "CPI_UK_COMMUNICATION",
+                  "CPI_UK_ALCOHOL_TOBACCO",
+                  "CPI_UK_MISCELLANEOUS"
+                ]
+              }
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
