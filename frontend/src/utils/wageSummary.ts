@@ -195,8 +195,9 @@ export const getChartPoints = (
     const start = parseDateOnly(entry.date);
     for (let month = 1; ; month++) {
       const date = toDateOnly(new Date(start.getFullYear(), start.getMonth() + month, 1));
-      // Entries take over on their own date; only the end of the chart is included
-      if (date > until || (date === until && entry !== last)) break;
+      // Prices are held flat after the latest CPI month, so no points are needed there.
+      // Entries take over on their own date; only the end of the chart is included.
+      if (date > latestMonth || date > until || (date === until && entry !== last)) break;
       points.push(point(date, pay));
     }
   });

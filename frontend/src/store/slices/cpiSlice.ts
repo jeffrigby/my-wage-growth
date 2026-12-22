@@ -13,6 +13,7 @@ const initialState: CPIDataState = {
   },
   loading: false,
   error: null,
+  errorCountry: null,
   lastFetch: null
 };
 
@@ -143,6 +144,7 @@ const cpiSlice = createSlice({
       .addCase(fetchCPIData.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string || 'Failed to fetch CPI data';
+        state.errorCountry = action.meta.arg.country;
       })
       
       // All countries fetch
@@ -193,7 +195,9 @@ export const selectCPIValue = (state: { cpiData: CPIDataState }, country: Countr
 };
 
 export const selectCPILoading = (state: { cpiData: CPIDataState }) => state.cpiData.loading;
-export const selectCPIError = (state: { cpiData: CPIDataState }) => state.cpiData.error;
+/** The last failed load, if it was for this country. */
+export const selectCPIError = (state: { cpiData: CPIDataState }, country: Country) =>
+  state.cpiData.errorCountry === country ? state.cpiData.error : null;
 export const selectLastFetch = (state: { cpiData: CPIDataState }) => state.cpiData.lastFetch;
 
 export { cpiSlice };

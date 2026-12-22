@@ -33,6 +33,7 @@ export interface CPIDataState {
   };
   loading: boolean;
   error: string | null;
+  errorCountry: Country | null; // Whose load failed
   lastFetch: string | null;
 }
 

@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { deleteWageEntry, clearAllEntries } from '../../store/slices/wageEntriesSlice';
-import { fetchCPIData, clearError, selectCPIDataByCountry, selectCPIDateRangeByCountry, selectCPILoading } from '../../store/slices/cpiSlice';
+import { fetchCPIData, selectCPIDataByCountry, selectCPIDateRangeByCountry, selectCPILoading } from '../../store/slices/cpiSlice';
 import { COUNTRIES, DATE_FORMATS, SUCCESS_MESSAGES } from '../../constants';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { parseDateOnly } from '../../utils/dates';
@@ -80,10 +80,6 @@ export const WageEntriesTable: React.FC = () => {
         toast.success('Inflation data refreshed', { id: loadingToast });
       })
       .catch(() => {
-        // The rejected thunk sets the shared cpi `error`; clear it so a later
-        // country switch isn't blocked by this failed refresh. Surface the
-        // failure to the user via the toast instead.
-        dispatch(clearError());
         toast.error('Couldn’t refresh inflation data', { id: loadingToast });
       });
   };

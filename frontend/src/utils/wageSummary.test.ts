@@ -101,6 +101,13 @@ describe('getChartPoints', () => {
     const points = getChartPoints([annual(2022, 60000), annual(2023, 61000)], cpi, 'annual-average');
     expect(points[points.length - 1].time).toBe(new Date(2023, 0, 1).getTime());
   });
+
+  it('stays small when an entry is dated far in the future', () => {
+    const points = getChartPoints([annual(2020, 50000), annual(9999, 60000)], cpi, 'annual-average');
+    expect(points.length).toBeLessThan(50);
+    expect(points[points.length - 1].time).toBe(new Date(9999, 0, 1).getTime());
+    expect(getMoneyTicks(points).length).toBeGreaterThan(1);
+  });
 });
 
 describe('getTimeTicks', () => {

@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { loadSampleData } from '../../store/slices/wageEntriesSlice';
-import { selectCPIDataByCountry } from '../../store/slices/cpiSlice';
+import { selectCPIDataByCountry, selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
 import { SAMPLE_DATA } from '../../constants';
 import type { WageEntry } from '../../types';
 import { formatMoney } from '../../utils/format';
@@ -17,7 +17,10 @@ import {
 } from '../../utils/wageSummary';
 
 // Recharts is large, so the page can render its text before the chart code arrives
-const loadChart = () => import('./WageChart');
+// Without the catch, a failed download would take the whole page down
+const loadChart = () => import('./WageChart').catch(() => ({
+  default: () => <p className="text-muted">The chart didn’t load. Reload the page to see it.</p>,
+}));
 const WageChart = lazy(loadChart);
 
 /** The page's opening: the answer in words, then the chart behind it. */
@@ -27,10 +30,11 @@ export const WageAnswer: React.FC = () => {
   const country = useAppSelector(state => state.wageEntries.country);
   const calculationType = useAppSelector(state => state.wageEntries.tableSettings.cpiCalculationType);
   const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
+  const dateRange = useAppSelector(state => selectCPIDateRangeByCountry(state, country));
 
   // Fetch the chart code alongside the CPI data instead of after it
   useEffect(() => {
-    loadChart().catch(() => {}); // Rendering the chart retries and reports a failure
+    void loadChart();
   }, []);
 
   const isExample = entries.length === 0;
@@ -66,7 +70,9 @@ export const WageAnswer: React.FC = () => {
       ? `Your ${describePeriod(only)} pay is worth ${money(todaysValue)} a year in today’s money.`
       : 'Your pay needs a second date to compare with.';
   } else if (!isExample) {
-    body = 'Your results appear here once inflation data has loaded.';
+    body = dateRange
+      ? `Price data for this country starts in ${dateRange.minYear}, after your first entry. Remove earlier entries or switch country to see your results.`
+      : 'Your results appear here once inflation data has loaded.';
   }
 
   const [from, to] = [sample[0], sample[sample.length - 1]];
@@ -86,7 +92,7 @@ export const WageAnswer: React.FC = () => {
         </div>
       )}
 
-      {entries.length !== 1 && (
+      {entries.length !== 1 && (points.length > 0 || !cpiData) && (
         <figure className="mt-8 min-h-[17.5rem] sm:min-h-[21rem]" aria-label={summary ? `Chart: ${headline}` : 'Example chart'}>
           {points.length > 0 && (
             <Suspense fallback={null}>
