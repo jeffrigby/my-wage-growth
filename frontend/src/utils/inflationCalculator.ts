@@ -1,5 +1,6 @@
 import type { CPIData, TableSettings, PayFrequency, WageEntry } from '../types';
 import { PAY_FREQUENCIES, DEFAULT_PAY_FREQUENCY } from '../constants';
+import { parseDateOnly } from './dates';
 
 /**
  * Calculate the annual average CPI for a given year
@@ -96,8 +97,8 @@ export const getCPIForDate = (
   
   // If we have both prev and next, interpolate
   if (prevMonth && nextMonth && cpiData.months[prevMonth] && cpiData.months[nextMonth]) {
-    const prevDate = new Date(prevMonth + '-01');
-    const nextDate = new Date(nextMonth + '-01');
+    const prevDate = parseDateOnly(prevMonth);
+    const nextDate = parseDateOnly(nextMonth);
     const targetTime = date.getTime();
     const prevTime = prevDate.getTime();
     const nextTime = nextDate.getTime();

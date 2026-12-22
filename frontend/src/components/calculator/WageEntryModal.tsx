@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAppSelector, useAppDispatch } from '../../store';
-import { addWageEntry, updateWageEntry, setEntryMode } from '../../store/slices/wageEntriesSlice';
+import { addWageEntry, updateWageEntry, setEntryMode, selectIsEntryModeLocked } from '../../store/slices/wageEntriesSlice';
 import { closeWageEntryModal } from '../../store/slices/uiSlice';
 import { selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
 import { Modal } from '../ui/Modal';
-import { COUNTRIES, VALIDATION, ERROR_MESSAGES, DATE_FORMATS, SUCCESS_MESSAGES, PAY_FREQUENCY_OPTIONS, DEFAULT_PAY_FREQUENCY } from '../../constants';
+import { COUNTRIES, VALIDATION, ERROR_MESSAGES, SUCCESS_MESSAGES, PAY_FREQUENCY_OPTIONS, DEFAULT_PAY_FREQUENCY } from '../../constants';
 import { annualizeAmount } from '../../utils/inflationCalculator';
+import { parseDateOnly, toDateOnly } from '../../utils/dates';
 import type { EntryMode, PayFrequency } from '../../types';
 
 export const WageEntryModal: React.FC = () => {
@@ -22,8 +23,7 @@ export const WageEntryModal: React.FC = () => {
   const countryInfo = COUNTRIES[country];
   const editingEntry = editingId ? entries.find(e => e.id === editingId) : null;
 
-  const hasExistingEntries = entries.length > 0;
-  const entryModeLocked = hasExistingEntries && !editingEntry;
+  const entryModeLocked = useAppSelector(state => selectIsEntryModeLocked(state, editingId));
 
   const [entryMode, setLocalEntryMode] = useState<EntryMode>(globalEntryMode);
   const [date, setDate] = useState('');
@@ -43,8 +43,9 @@ export const WageEntryModal: React.FC = () => {
     if (isOpen) {
       if (editingEntry) {
         setLocalEntryMode(editingEntry.entryType.includes('annual') ? 'annual' : 'paycheck');
-        const dateFormat = editingEntry.entryType.includes('annual') ? 'yyyy' : DATE_FORMATS.ISO;
-        setDate(format(new Date(editingEntry.date), dateFormat));
+        setDate(editingEntry.entryType.includes('annual')
+          ? String(parseDateOnly(editingEntry.date).getFullYear())
+          : editingEntry.date);
         setAmount(editingEntry.amount.toString());
         setLabel(editingEntry.label || '');
         setPayFrequency(editingEntry.payFrequency ?? DEFAULT_PAY_FREQUENCY);
@@ -53,7 +54,7 @@ export const WageEntryModal: React.FC = () => {
         setDate('');
         setAmount('');
         setLabel('');
-        // Default to the most recent existing paycheck entry's frequency (ISO dates
+        // Default to the most recent existing paycheck entry's frequency (YYYY-MM-DD dates
         // compare lexicographically, so a plain string comparison finds the latest).
         const mostRecent = entries
           .filter(e => e.entryType === 'point-in-time' && e.payFrequency)
@@ -77,7 +78,7 @@ export const WageEntryModal: React.FC = () => {
     if (!date) {
       newErrors.date = 'Required';
     } else {
-      const year = entryMode === 'annual' ? parseInt(date) : new Date(date).getFullYear();
+      const year = entryMode === 'annual' ? parseInt(date) : parseDateOnly(date).getFullYear();
 
       if (dateRange) {
         if (year < dateRange.minYear) {
@@ -88,10 +89,8 @@ export const WageEntryModal: React.FC = () => {
       }
 
       if (entryMode === 'paycheck' && dateRange && !newErrors.date) {
-        const dateStr = format(new Date(date), 'yyyy-MM');
-        if (dateStr < dateRange.minDate) {
-          const [y, m] = dateRange.minDate.split('-');
-          const minDateFormatted = format(new Date(parseInt(y), parseInt(m) - 1), 'MMM yyyy');
+        if (date.slice(0, 7) < dateRange.minDate) {
+          const minDateFormatted = format(parseDateOnly(dateRange.minDate), 'MMM yyyy');
           newErrors.date = `CPI data available from ${minDateFormatted}`;
         }
       }
@@ -115,15 +114,8 @@ export const WageEntryModal: React.FC = () => {
 
     if (!validateForm()) return;
 
-    let entryDate: Date;
-    if (entryMode === 'annual') {
-      entryDate = new Date(parseInt(date), 0, 1);
-    } else {
-      entryDate = new Date(date);
-    }
-
     const entryData = {
-      date: entryDate,
+      date: entryMode === 'annual' ? toDateOnly(new Date(parseInt(date), 0, 1)) : date,
       amount: parseFloat(amount),
       label: label.trim() || undefined,
       ...(entryMode === 'paycheck' && { payFrequency })

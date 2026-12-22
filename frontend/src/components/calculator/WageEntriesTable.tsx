@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { TableSettings } from './TableSettings';
 import { CSVImportModal } from './CSVImportModal';
 import { adjustToLatestCPI, calculatePercentageChange, calculateInflationRate, getAnnualizedAmount } from '../../utils/inflationCalculator';
+import { parseDateOnly } from '../../utils/dates';
 import { Tooltip } from '../ui/Tooltip';
 
 export const WageEntriesTable: React.FC = () => {
@@ -49,7 +50,7 @@ export const WageEntriesTable: React.FC = () => {
     if (!entry) return;
 
     const confirmed = window.confirm(
-      `Delete entry from ${format(new Date(entry.date), DATE_FORMATS.DISPLAY)}?`
+      `Delete entry from ${format(parseDateOnly(entry.date), DATE_FORMATS.DISPLAY)}?`
     );
 
     if (confirmed) {
@@ -174,12 +175,12 @@ export const WageEntriesTable: React.FC = () => {
                   const isAnnualEntry = entry.entryType.includes('annual');
 
                   const todaysValue = cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(entry), new Date(entry.date), cpiData, isAnnualEntry, calculationType)
+                    ? adjustToLatestCPI(getAnnualizedAmount(entry), parseDateOnly(entry.date), cpiData, isAnnualEntry, calculationType)
                     : null;
                   const previousEntry = index > 0 ? entries[index - 1] : undefined;
                   const previousIsAnnual = previousEntry?.entryType.includes('annual') || false;
                   const previousTodaysValue = previousEntry && cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(previousEntry), new Date(previousEntry.date), cpiData, previousIsAnnual, calculationType)
+                    ? adjustToLatestCPI(getAnnualizedAmount(previousEntry), parseDateOnly(previousEntry.date), cpiData, previousIsAnnual, calculationType)
                     : null;
 
                   const nominalChange = previousEntry
@@ -190,8 +191,8 @@ export const WageEntriesTable: React.FC = () => {
                     : null;
                   const inflationRate = previousEntry && cpiData
                     ? calculateInflationRate(
-                        new Date(previousEntry.date),
-                        new Date(entry.date),
+                        parseDateOnly(previousEntry.date),
+                        parseDateOnly(entry.date),
                         cpiData,
                         isAnnualEntry,
                         calculationType
@@ -267,9 +268,7 @@ export const WageEntriesTable: React.FC = () => {
               </span>
             )}
             {cpiDateRange?.maxDate && (
-              // Parse as local time (append T00:00:00) so 'YYYY-MM' isn't shifted
-              // back a month for users in negative-UTC-offset timezones.
-              <span> • Data through {format(new Date(cpiDateRange.maxDate + '-01T00:00:00'), 'MMM yyyy')}</span>
+              <span> • Data through {format(parseDateOnly(cpiDateRange.maxDate), 'MMM yyyy')}</span>
             )}
           </p>
           <button

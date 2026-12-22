@@ -11,6 +11,7 @@ import type {
   ImportWageEntryPayload
 } from '../../types';
 import { DEFAULT_PAY_FREQUENCY } from '../../constants';
+import { compareDateOnly } from '../../utils/dates';
 
 const initialState: WageEntriesState = {
   entries: [],
@@ -39,7 +40,7 @@ const wageEntriesSlice = createSlice({
       
       const newEntry: WageEntry = {
         id: uuidv4(),
-        date: date.toISOString(),
+        date,
         amount,
         entryType,
         // payFrequency is meaningful only for paycheck entries
@@ -52,7 +53,7 @@ const wageEntriesSlice = createSlice({
 
       state.entries.push(newEntry);
       // Sort entries by date
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
     },
     
     updateWageEntry: (state, action: PayloadAction<UpdateWageEntryPayload>) => {
@@ -60,21 +61,18 @@ const wageEntriesSlice = createSlice({
       const entryIndex = state.entries.findIndex(entry => entry.id === id);
       
       if (entryIndex !== -1) {
-        // Convert date to ISO string if provided
-        const processedUpdates: Partial<WageEntry> = {
-          ...updates,
-          date: updates.date ? updates.date.toISOString() : undefined,
-          // Conditional spread avoids clobbering an existing frequency with undefined
-          ...(updates.payFrequency !== undefined && { payFrequency: updates.payFrequency })
-        };
-        
+        const { date, payFrequency, ...rest } = updates;
+
         state.entries[entryIndex] = {
           ...state.entries[entryIndex],
-          ...processedUpdates
+          ...rest,
+          // Conditional spreads avoid clobbering existing values with undefined
+          ...(date !== undefined && { date }),
+          ...(payFrequency !== undefined && { payFrequency })
         };
         // Re-sort after update if date changed
         if (updates.date) {
-          state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
         }
       }
     },
@@ -113,14 +111,14 @@ const wageEntriesSlice = createSlice({
       
       state.entries = action.payload.map(entry => ({
         id: uuidv4(),
-        date: entry.date.toISOString(),
+        date: entry.date,
         amount: entry.amount,
         entryType: 'annual-simple',
         payFrequency: entry.payFrequency,
         label: entry.label,
         createdAt: new Date().toISOString()
       }));
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
     },
     
     clearAllEntries: (state) => {
@@ -137,7 +135,7 @@ const wageEntriesSlice = createSlice({
           createdAt: new Date().toISOString()
         };
         state.entries.push(duplicatedEntry);
-        state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
       }
     },
     
@@ -172,7 +170,7 @@ const wageEntriesSlice = createSlice({
       }));
 
       state.entries = [...state.entries, ...newEntries];
-      state.entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      state.entries.sort((a, b) => compareDateOnly(a.date, b.date));
     },
     
     // Table settings
@@ -200,8 +198,15 @@ export const {
 } = wageEntriesSlice.actions;
 
 // Selectors
-export const selectIsEntryModeLocked = (state: { wageEntries: WageEntriesState }) => {
-  return state.wageEntries.entries.length > 0;
+/**
+ * All entries share one mode, and changing it reinterprets every amount, so it can
+ * change only when no entry other than the one being edited exists.
+ */
+export const selectIsEntryModeLocked = (
+  state: { wageEntries: WageEntriesState },
+  editingId: string | null = null
+) => {
+  return state.wageEntries.entries.some(entry => entry.id !== editingId);
 };
 
 export const selectLockedEntryMode = (state: { wageEntries: WageEntriesState }) => {

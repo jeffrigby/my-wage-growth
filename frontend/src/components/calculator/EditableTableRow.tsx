@@ -7,6 +7,7 @@ import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { DATE_FORMATS, PAY_FREQUENCIES } from '../../constants';
 import type { WageEntry, EntryMode, CPIData, TableSettings } from '../../types';
 import { formatPercentage, getPercentageColorClass, annualizeAmount, getEntryPayFrequency } from '../../utils/inflationCalculator';
+import { parseDateOnly } from '../../utils/dates';
 import { CalculationDetails } from './CalculationDetails';
 
 interface EditableTableRowProps {
@@ -112,8 +113,8 @@ export const EditableTableRow: React.FC<EditableTableRowProps> = ({
   };
 
   const displayDate = entryMode === 'annual'
-    ? format(new Date(entry.date), DATE_FORMATS.DISPLAY_YEAR_ONLY)
-    : format(new Date(entry.date), DATE_FORMATS.DISPLAY);
+    ? format(parseDateOnly(entry.date), DATE_FORMATS.DISPLAY_YEAR_ONLY)
+    : format(parseDateOnly(entry.date), DATE_FORMATS.DISPLAY);
 
   return (
     <>

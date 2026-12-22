@@ -2,6 +2,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { Modal } from '../ui/Modal';
 import { getLatestCPI, getCPIForDate, formatPercentage, getPercentageColorClass, calculateInflationRate, getAnnualizedAmount, getPeriodsPerYear, getEntryPayFrequency } from '../../utils/inflationCalculator';
+import { parseDateOnly } from '../../utils/dates';
 import { COUNTRIES, DATE_FORMATS, PAY_FREQUENCIES } from '../../constants';
 import type { WageEntry, CPIData, TableSettings } from '../../types';
 
@@ -35,7 +36,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
   }
 
   const isAnnualEntry = entry.entryType.includes('annual');
-  const entryDate = new Date(entry.date);
+  const entryDate = parseDateOnly(entry.date);
   const entryCPI = getCPIForDate(entryDate, cpiData, isAnnualEntry, calculationType);
   const latestCPIData = getLatestCPI(cpiData);
   const countryInfo = COUNTRIES[country];
@@ -59,7 +60,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 
   if (previousEntry && previousAnnualized !== null) {
     const previousIsAnnual = previousEntry.entryType.includes('annual');
-    previousCPI = getCPIForDate(new Date(previousEntry.date), cpiData, previousIsAnnual, calculationType);
+    previousCPI = getCPIForDate(parseDateOnly(previousEntry.date), cpiData, previousIsAnnual, calculationType);
 
     if (previousCPI && latestCPIData) {
       previousTodaysValue = previousAnnualized * (latestCPIData.value / previousCPI);
@@ -70,7 +71,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 
     // Inflation rate between entries
     inflationRate = calculateInflationRate(
-      new Date(previousEntry.date),
+      parseDateOnly(previousEntry.date),
       entryDate,
       cpiData,
       isAnnualEntry,
@@ -143,7 +144,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
             {latestCPIData && (
               <div className="flex justify-between">
                 <span className="text-secondary">
-                  Latest CPI ({format(new Date(latestCPIData.date + '-01'), 'MMM yyyy')}):
+                  Latest CPI ({format(parseDateOnly(latestCPIData.date), 'MMM yyyy')}):
                 </span>
                 <span>{latestCPIData.value.toFixed(2)}</span>
               </div>

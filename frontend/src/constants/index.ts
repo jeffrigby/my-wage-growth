@@ -29,7 +29,7 @@ export const COUNTRIES: Record<string, CountryMetadata> = {
     currencySymbol: '£',
     flag: '🇬🇧',
     cpiSource: 'Office for National Statistics',
-    cpiDescription: 'Consumer Prices Index (CPI)'
+    cpiDescription: "Consumer Prices Index including owner occupiers' housing costs (CPIH)"
   }
 } as const;
 
@@ -228,25 +228,25 @@ export const SUCCESS_MESSAGES = {
 // Sample wage data for different countries
 export const SAMPLE_DATA = {
   US: [
-    { date: new Date(2020, 0, 1), amount: 55000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 58000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 62000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 67000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 72000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 55000, label: '2020 Salary' },
+    { date: '2021-01-01', amount: 58000, label: '2021 Salary' },
+    { date: '2022-01-01', amount: 62000, label: '2022 Salary' },
+    { date: '2023-01-01', amount: 67000, label: '2023 Salary' },
+    { date: '2024-01-01', amount: 72000, label: '2024 Salary' }
   ],
   CA: [
-    { date: new Date(2020, 0, 1), amount: 65000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 68000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 72000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 77000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 82000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 65000, label: '2020 Salary' },
+    { date: '2021-01-01', amount: 68000, label: '2021 Salary' },
+    { date: '2022-01-01', amount: 72000, label: '2022 Salary' },
+    { date: '2023-01-01', amount: 77000, label: '2023 Salary' },
+    { date: '2024-01-01', amount: 82000, label: '2024 Salary' }
   ],
   UK: [
-    { date: new Date(2020, 0, 1), amount: 35000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 37000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 40000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 43000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 46000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 35000, label: '2020 Salary' },
+    { date: '2021-01-01', amount: 37000, label: '2021 Salary' },
+    { date: '2022-01-01', amount: 40000, label: '2022 Salary' },
+    { date: '2023-01-01', amount: 43000, label: '2023 Salary' },
+    { date: '2024-01-01', amount: 46000, label: '2024 Salary' }
   ]
 } as const;
 

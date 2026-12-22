@@ -39,7 +39,7 @@ export interface CPIDataState {
 // Individual wage entry (stored in Redux with serializable dates)
 export interface WageEntry {
   id: string;
-  date: string; // ISO date string for Redux serialization
+  date: string; // Calendar day, YYYY-MM-DD
   amount: number;
   entryType: 'point-in-time' | 'annual-simple' | 'annual-averaged';
   payFrequency?: PayFrequency; // Meaningful only for entryType 'point-in-time'; annual entries ignore it
@@ -151,7 +151,7 @@ export interface CountryMetadata {
 
 // Sample data entry
 export interface SampleEntry {
-  date: Date;
+  date: string; // YYYY-MM-DD
   amount: number;
   label: string;
   payFrequency?: PayFrequency;
@@ -159,7 +159,7 @@ export interface SampleEntry {
 
 // Redux action payload types
 export interface AddWageEntryPayload {
-  date: Date;
+  date: string; // YYYY-MM-DD
   amount: number;
   label?: string;
   payFrequency?: PayFrequency;
@@ -168,7 +168,7 @@ export interface AddWageEntryPayload {
 export interface UpdateWageEntryPayload {
   id: string;
   updates: {
-    date?: Date; // Accept Date object, will be converted to string in reducer
+    date?: string; // YYYY-MM-DD
     amount?: number;
     entryType?: WageEntry['entryType'];
     label?: string;
@@ -183,7 +183,7 @@ export interface SetCountryPayload {
 
 // Payload for importing wage entries (id and createdAt are auto-generated)
 export interface ImportWageEntryPayload {
-  date: string; // ISO date string
+  date: string; // YYYY-MM-DD
   amount: number;
   entryType: WageEntry['entryType'];
   label?: string;
