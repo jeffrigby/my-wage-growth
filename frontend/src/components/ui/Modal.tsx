@@ -1,108 +1,80 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ModalProps } from '../../types';
+import { Icon } from './Icon';
 
-export const Modal: React.FC<ModalProps> = ({
-  isOpen,
-  onClose,
-  title,
-  children,
-  className = ''
-}) => {
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled)';
+
+const ModalPanel: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children, className = 'max-w-md' }) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Move focus into the dialog, keep it there, and give it back on close
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    (panel?.querySelector<HTMLElement>('input:not([type="file"])') ?? panel)?.focus();
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseRef.current();
+      if (event.key !== 'Tab' || !panel) return;
+
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item => item.offsetParent);
+      const edge = event.shiftKey ? items[0] : items[items.length - 1];
+      const inside = panel.contains(document.activeElement);
+      if (!inside || document.activeElement === edge || document.activeElement === panel) {
+        event.preventDefault();
+        (event.shiftKey ? items[items.length - 1] : items[0])?.focus();
       }
     };
 
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
+      opener?.focus();
     };
-  }, [isOpen]);
+  }, []);
 
-  const modalContent = (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            className="fixed inset-0 bg-black/40 z-[9999]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            aria-hidden="true"
-          />
-
-          {/* Modal */}
-          <motion.div
-            className="fixed inset-0 z-[10000] overflow-y-auto"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <div className="flex min-h-full items-center justify-center p-4">
-              <motion.div
-                className={`card-elevated w-full max-w-md ${className}`}
-                initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                transition={{ duration: 0.2 }}
-                onClick={(e) => e.stopPropagation()}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={title ? 'modal-title' : undefined}
-              >
-                {/* Header */}
-                {title && (
-                  <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
-                    <h2
-                      id="modal-title"
-                      className="text-lg font-medium"
-                      style={{ fontFamily: 'var(--font-display)' }}
-                    >
-                      {title}
-                    </h2>
-                    <button
-                      onClick={onClose}
-                      className="p-1.5 rounded-md hover:bg-[var(--border-light)] transition-colors text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                      aria-label="Close"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M4 4l8 8M12 4l-8 8" />
-                      </svg>
-                    </button>
-                  </div>
-                )}
-
-                {/* Body */}
-                <div className="overflow-y-auto">
-                  {children}
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/50"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+    >
+      <div
+        className="flex min-h-full items-center justify-center p-4"
+        onMouseDown={event => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        <div
+          ref={panelRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className={`w-full rounded-xl border border-border bg-surface shadow-(--shadow) outline-none ${className}`}
+        >
+          <div className="flex items-center justify-between gap-4 px-6 pt-5">
+            <h2 className="text-xl">{title}</h2>
+            <button onClick={onClose} className="btn-ghost -mr-2.5" aria-label="Close">
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          {children}
+        </div>
+      </div>
+    </motion.div>
   );
-
-  if (typeof document !== 'undefined') {
-    return createPortal(modalContent, document.body);
-  }
-
-  return modalContent;
 };
+
+export const Modal: React.FC<ModalProps> = ({ isOpen, ...props }) =>
+  createPortal(<AnimatePresence>{isOpen && <ModalPanel {...props} />}</AnimatePresence>, document.body);

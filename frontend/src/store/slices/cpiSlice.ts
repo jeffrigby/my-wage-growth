@@ -45,12 +45,10 @@ export const fetchCPIData = createAsyncThunk(
 
       const response = await fetch(url, {
         signal: controller.signal,
-        // Bypass browser cache when force refreshing
-        cache: forceRefresh ? 'no-store' : 'default',
-        headers: {
-          'Accept': 'application/json',
-          ...(forceRefresh ? {} : { 'Cache-Control': 'max-age=3600' })
-        }
+        // The files carry no Cache-Control header, so by default a browser may reuse an old
+        // copy for weeks. 'no-cache' asks the server first and gets a 304 if nothing changed.
+        cache: forceRefresh ? 'no-store' : 'no-cache',
+        headers: { 'Accept': 'application/json' }
       });
       
       clearTimeout(timeoutId);

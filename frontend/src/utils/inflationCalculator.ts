@@ -175,8 +175,8 @@ export const calculatePercentageChange = (
 export const formatPercentage = (percentage: number | null): string => {
   if (percentage === null) return '—';
   
-  const sign = percentage >= 0 ? '+' : '';
-  return `${sign}${percentage.toFixed(1)}%`;
+  const sign = percentage >= 0 ? '+' : '−';
+  return `${sign}${Math.abs(percentage).toFixed(1)}%`;
 };
 
 /**
@@ -184,8 +184,8 @@ export const formatPercentage = (percentage: number | null): string => {
  */
 export const getPercentageColorClass = (percentage: number | null): string => {
   if (percentage === null) return 'text-muted';
-  if (percentage > 0) return 'text-green-600 dark:text-green-400';
-  if (percentage < 0) return 'text-red-600 dark:text-red-400';
+  if (percentage > 0) return 'text-positive';
+  if (percentage < 0) return 'text-negative';
   return 'text-muted';
 };
 

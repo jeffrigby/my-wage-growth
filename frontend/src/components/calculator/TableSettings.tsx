@@ -16,7 +16,7 @@ export const TableSettings: React.FC<TableSettingsProps> = ({ isOpen, onClose })
 
   const handleChange = (value: TableSettingsType['cpiCalculationType']) => {
     dispatch(updateTableSettings({ cpiCalculationType: value }));
-    toast.success(`Switched to ${value === 'annual-average' ? 'Annual Average' : 'December'} CPI`);
+    toast.success(value === 'annual-average' ? 'Using average prices for each year' : 'Using December prices for each year');
     setTimeout(() => onClose(), 300); // Brief delay for user feedback
   };
 
@@ -24,67 +24,50 @@ export const TableSettings: React.FC<TableSettingsProps> = ({ isOpen, onClose })
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Table Settings"
+      title="Calculation settings"
     >
-      <div className="p-5 space-y-5">
+      <div className="px-6 pt-4 pb-6 space-y-5">
         {/* CPI Calculation Method */}
         <div className="space-y-3">
-          <label className="text-sm font-medium text-secondary">
-            CPI Calculation Method for Annual Entries
-          </label>
-          <div className="space-y-2">
-            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-primary/50 transition-colors cursor-pointer">
+          <p id="cpi-method" className="text-secondary">Which prices should stand for a year of pay?</p>
+          <div role="radiogroup" aria-labelledby="cpi-method" className="space-y-2">
+            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-muted has-checked:border-primary has-checked:bg-primary-light transition-colors cursor-pointer">
               <input
                 type="radio"
                 name="cpiCalculationType"
                 value="annual-average"
                 checked={currentSettings.cpiCalculationType === 'annual-average'}
                 onChange={() => handleChange('annual-average')}
-                className="mt-0.5"
+                className="mt-1.5 accent-(--primary)"
               />
               <div className="flex-1">
-                <div className="font-medium text-sm">Annual Average (Recommended)</div>
-                <div className="text-xs text-muted mt-1">
-                  Uses the average of all 12 months' CPI values for the year. Most accurate 
-                  representation of purchasing power throughout the earning period.
+                <div className="font-medium">Average for the year (recommended)</div>
+                <div className="text-sm text-secondary">
+                  Matches pay you received throughout the year.
                 </div>
               </div>
             </label>
 
-            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-primary/50 transition-colors cursor-pointer">
+            <label className="flex items-start space-x-3 p-3 rounded-lg border border-border hover:border-muted has-checked:border-primary has-checked:bg-primary-light transition-colors cursor-pointer">
               <input
                 type="radio"
                 name="cpiCalculationType"
                 value="december"
                 checked={currentSettings.cpiCalculationType === 'december'}
                 onChange={() => handleChange('december')}
-                className="mt-0.5"
+                className="mt-1.5 accent-(--primary)"
               />
               <div className="flex-1">
-                <div className="font-medium text-sm">December (End of Year)</div>
-                <div className="text-xs text-muted mt-1">
-                  Uses the December CPI value, representing the economic conditions at year end. 
-                  Simple point-in-time reference for year-end comparisons.
+                <div className="font-medium">December</div>
+                <div className="text-sm text-secondary">
+                  Matches your buying power at the end of the year.
                 </div>
               </div>
             </label>
           </div>
         </div>
 
-        {/* Info note */}
-        <div className="p-3 bg-accent/10 border border-accent/20 rounded-lg">
-          <div className="flex items-start space-x-2">
-            <i className="fas fa-info-circle text-accent mt-0.5 text-sm"></i>
-            <div className="text-xs text-secondary">
-              <p className="font-medium text-accent mb-0.5">Note</p>
-              <p>
-                This setting only affects annual salary entries. Paycheck entries always use the exact 
-                month's CPI value.
-              </p>
-            </div>
-          </div>
-        </div>
-
+        <p className="text-sm text-muted">Paychecks always use the price index for their own month.</p>
       </div>
     </Modal>
   );

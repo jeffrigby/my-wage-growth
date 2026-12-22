@@ -33,18 +33,17 @@ function App() {
                 background: 'var(--surface)',
                 color: 'var(--text-primary)',
                 border: '1px solid var(--border)',
-                borderRadius: '0.5rem',
-                backdropFilter: 'blur(10px)',
+                borderRadius: '6px',
               },
               success: {
                 iconTheme: {
-                  primary: 'var(--accent)',
+                  primary: 'var(--positive)',
                   secondary: 'var(--surface)',
                 },
               },
               error: {
                 iconTheme: {
-                  primary: '#ef4444',
+                  primary: 'var(--error)',
                   secondary: 'var(--surface)',
                 },
               },

@@ -55,18 +55,15 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     if (metaThemeColor) {
       metaThemeColor.setAttribute(
         'content', 
-        actualTheme === 'dark' ? '#0D0D0D' : '#ffffff'
+        actualTheme === 'dark' ? '#0F1620' : '#FAFAF8'
       );
     } else {
       // Create meta theme-color if it doesn't exist
       const meta = document.createElement('meta');
       meta.name = 'theme-color';
-      meta.content = actualTheme === 'dark' ? '#0D0D0D' : '#ffffff';
+      meta.content = actualTheme === 'dark' ? '#0F1620' : '#FAFAF8';
       document.head.appendChild(meta);
     }
-    
-    // Set CSS custom properties for smooth transitions
-    root.style.setProperty('--theme-transition', 'background-color 0.25s ease, color 0.25s ease');
   }, [theme]);
 
   useEffect(() => {
@@ -86,7 +83,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
         if (metaThemeColor) {
           metaThemeColor.setAttribute(
             'content', 
-            newTheme === 'dark' ? '#0D0D0D' : '#ffffff'
+            newTheme === 'dark' ? '#0F1620' : '#FAFAF8'
           );
         }
       };

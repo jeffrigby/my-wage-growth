@@ -43,7 +43,7 @@ export const ThemeToggle: React.FC = () => {
   return (
     <button
       onClick={handleThemeChange}
-      className="p-2 rounded-md hover:bg-[var(--border-light)] transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+      className="p-2 rounded-md hover:bg-subtle transition-colors text-secondary hover:text-ink"
       title={`Theme: ${currentThemeOption?.label}`}
       aria-label={`Switch theme. Current: ${currentThemeOption?.label}`}
     >

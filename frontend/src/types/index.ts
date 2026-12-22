@@ -153,7 +153,7 @@ export interface CountryMetadata {
 export interface SampleEntry {
   date: string; // YYYY-MM-DD
   amount: number;
-  label: string;
+  label?: string;
   payFrequency?: PayFrequency;
 }
 
