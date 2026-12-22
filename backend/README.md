@@ -55,7 +55,7 @@ s3://bucket/
 │       ├── us/
 │       ├── ca/
 │       └── uk/
-└── static/           # Frontend files (future)
+└── static/           # Frontend files
 ```
 
 ## Prerequisites
@@ -127,14 +127,15 @@ sam deploy --guided
 # Deploy with specific parameters
 sam deploy \
   --stack-name wage-growth-backend-prod \
-  --parameter-overrides AllowedOrigins="https://yourdomain.com,https://www.yourdomain.com"
+  --parameter-overrides AlertEmail=you@example.com
 ```
 
 ### Deployment Parameters
 
-- `AllowedOrigins` - CORS allowed origins (default: "*")
-  - Use comma-separated list for production
-  - Example: "https://app.example.com,https://example.com"
+- `AllowedOrigins` - Other sites allowed to read the CPI data (default: localhost, for development)
+  - The live site shares its address with the data, so it needs no entry
+- `AlertEmail` - Address emailed when a CPI refresh fails (default: none)
+  - AWS sends a confirmation link that must be clicked first
 
 ## Environment Variables
 
@@ -210,12 +211,12 @@ The `cpi-shared.ts` module provides common functionality:
 
 ## CORS Configuration
 
-CORS is configured at multiple levels:
+CORS is only for local development. The live site and its data share one address. It is configured at multiple levels:
 1. S3 bucket CORS rules
 2. CloudFront response headers
 3. Lambda function responses
 
-Configure allowed origins via the `AllowedOrigins` parameter during deployment.
+The `AllowedOrigins` parameter sets the list.
 
 ## Additional Documentation
 

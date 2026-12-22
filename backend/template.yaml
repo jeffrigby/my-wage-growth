@@ -8,12 +8,10 @@ Description: >
 Parameters:
   AllowedOrigins:
     Type: String
-    Default: "*"
+    Default: "http://localhost:5173,http://localhost:4173"
     Description: >
-      Comma-separated list of allowed origins for CORS (e.g., "https://example.com,https://www.example.com").
-      Use "*" to allow all origins (not recommended for production).
-      For local development, you might use "http://localhost:5173,http://localhost:3000"
-      The deployed site shares its domain with the CPI data, so it does not need an entry here.
+      Comma-separated list of other sites allowed to read the CPI data (CORS).
+      Only local development needs this: the live site shares its address with the data.
   AlertEmail:
     Type: String
     Default: ""

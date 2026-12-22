@@ -1,4 +1,4 @@
-// Build the frontend and publish it to the stack's bucket and CloudFront distribution.
+// Build the frontend and publish it to the stack's bucket, which CloudFront serves.
 // Usage: npm run deploy:frontend [-- <stack name>]   (needs Node 24+ and AWS credentials)
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +29,9 @@ const target = `s3://${output('WageGrowthBucket')}/static`;
 run('npm', ['run', 'build', '-w', 'frontend'], { VITE_CPI_DOMAIN: domain });
 
 // Asset names change with their content, so browsers can keep them. Old ones stay in the
-// bucket for pages that were opened before this deploy. index.html goes up after them.
+// bucket for pages that were opened before this deploy. index.html goes up after them, and
+// CloudFront keeps no-cache files for only a second, so there is no cache to clear.
 aws('s3', 'sync', `${dist}/assets`, `${target}/assets`, '--cache-control', 'public, max-age=31536000, immutable');
 aws('s3', 'sync', dist, target, '--exclude', 'assets/*', '--delete', '--cache-control', 'no-cache');
-aws('cloudfront', 'create-invalidation', '--distribution-id', output('CloudFrontDistribution'),
-  '--paths', '/*', '--query', 'Invalidation.Status', '--output', 'text');
 
 console.log(`Published to https://${domain}`);

@@ -89,9 +89,12 @@ export const STORAGE_KEYS = {
   USER_PREFERENCES: 'user-preferences'
 } as const;
 
+// The live site serves the CPI data from its own address. Only a local copy asks CloudFront by name.
+const CPI_ORIGIN = globalThis.location?.hostname === 'localhost' ? `https://${import.meta.env.VITE_CPI_DOMAIN}` : '';
+
 // API configuration
 export const API_CONFIG = {
-  CPI_BASE_URL: `https://${import.meta.env.VITE_CPI_DOMAIN}/cpi/processed`,
+  CPI_BASE_URL: `${CPI_ORIGIN}/cpi/processed`,
   CACHE_DURATION: 3600000, // 1 hour in milliseconds
   REQUEST_TIMEOUT: 30000,   // 30 seconds
   RETRY_ATTEMPTS: 3,

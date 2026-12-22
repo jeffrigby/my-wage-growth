@@ -20,7 +20,6 @@ stack_name = "wage-growth-backend-sandbox"
 s3_prefix = "wage-growth-backend-sandbox"
 region = "us-east-1"
 image_repositories = []
-parameter_overrides = "AllowedOrigins=\"http://localhost:5173,http://localhost:4173\""
 
 [default.package.parameters]
 resolve_s3 = true

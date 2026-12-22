@@ -291,7 +291,7 @@ sam deploy --guided
 This will prompt you for:
 - Stack name
 - AWS Region
-- Allowed origins for CORS (only needed for local development; the deployed site shares the CPI data's domain)
+- Allowed origins for CORS (keep the localhost default; the live site shares the CPI data's address and needs no entry)
 - Alert email, for a message when a CPI refresh fails (leave empty for none)
 - Confirmation before deployment
 
@@ -325,13 +325,13 @@ From the repository root, with AWS credentials and Node 24 or later:
 npm run deploy:frontend
 ```
 
-The script (`scripts/deploy-frontend.mts`) reads the bucket and CloudFront domain from the stack outputs, builds the app, uploads it to `/static/` in the bucket and clears the CloudFront cache. The app is then live at the root of the CloudFront domain. Pass a stack name to publish to another stack: `npm run deploy:frontend -- my-stack`.
+The script (`scripts/deploy-frontend.mts`) reads the bucket and CloudFront domain from the stack outputs, builds the app and uploads it to `/static/` in the bucket. The app is then live at the root of the CloudFront domain. Pass a stack name to publish to another stack: `npm run deploy:frontend -- my-stack`.
 
 ## Configuration
 
 ### Frontend Environment Variables
 
-- `VITE_CPI_DOMAIN` - CloudFront domain for fetching CPI data
+- `VITE_CPI_DOMAIN` - CloudFront domain. The app uses it for CPI data on localhost, and link previews use it
 
 ### Backend Environment Variables
 
