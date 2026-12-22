@@ -1,19 +1,30 @@
-import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
-import { deleteWageEntry, loadSampleData, clearAllEntries } from '../../store/slices/wageEntriesSlice';
-import { fetchCPIData, clearError, selectCPIDataByCountry, selectCPIDateRangeByCountry, selectCPILoading } from '../../store/slices/cpiSlice';
-import { COUNTRIES, SAMPLE_DATA, DATE_FORMATS, SUCCESS_MESSAGES, FEATURE_FLAGS } from '../../constants';
-import { EditableTableRow } from './EditableTableRow';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { TableSettings } from './TableSettings';
-import { CSVImportModal } from './CSVImportModal';
-import { adjustToLatestCPI, calculatePercentageChange, calculateInflationRate, getAnnualizedAmount } from '../../utils/inflationCalculator';
+import { deleteWageEntry, clearAllEntries } from '../../store/slices/wageEntriesSlice';
+import { fetchCPIData, selectCPIDataByCountry, selectCPIDateRangeByCountry, selectCPILoading } from '../../store/slices/cpiSlice';
+import { COUNTRIES, DATE_FORMATS, SUCCESS_MESSAGES } from '../../constants';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { parseDateOnly } from '../../utils/dates';
+import { formatMoney } from '../../utils/format';
+import { formatEntryDate, getEntryMetrics } from '../../utils/wageSummary';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Icon } from '../ui/Icon';
 import { Tooltip } from '../ui/Tooltip';
+import { CalculationDetails } from './CalculationDetails';
+import { CSVImportModal } from './CSVImportModal';
+import { TableSettings } from './TableSettings';
+import { WageEntryListItem, WageEntryTableRow } from './WageEntryRow';
+
+const COLUMNS = [
+  { name: 'Gross pay', help: 'Your pay before tax, as entered. Paychecks also show the yearly equivalent.' },
+  { name: 'Gain/loss', help: 'Change in pay since the previous entry. Paychecks are compared per year.' },
+  { name: 'Inflation', help: 'How much prices rose since the previous entry.' },
+  { name: 'Real gain/loss', help: 'Change in what your pay can buy since the previous entry.' },
+  { name: 'Today’s value', help: 'What this pay is worth in today’s money, per year.' },
+];
 
 export const WageEntriesTable: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -24,287 +35,167 @@ export const WageEntriesTable: React.FC = () => {
   const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
   const cpiDateRange = useAppSelector(state => selectCPIDateRangeByCountry(state, country));
   const cpiLoading = useAppSelector(selectCPILoading);
-  const countryInfo = COUNTRIES[country];
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
+  const isWide = useMediaQuery('(min-width: 768px)');
+
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openDialog, setOpenDialog] = useState<'clear' | 'settings' | 'import' | null>(null);
+  const closeDialog = () => setOpenDialog(null);
+
+  const metrics = useMemo(
+    () => getEntryMetrics(entries, cpiData, calculationType),
+    [entries, cpiData, calculationType]
+  );
+  const details = metrics.find(m => m.entry.id === detailsId);
+  const deleting = entries.find(entry => entry.id === deletingId);
+  const hasEntries = entries.length > 0;
 
   useEffect(() => {
-    if (!cpiData && entries.length > 0) {
-      dispatch(fetchCPIData({ country }));
-    }
-  }, [country, cpiData, entries.length, dispatch]);
+    if (!expandedId) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpandedId(null);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [expandedId]);
 
-  const handleAddEntry = () => {
-    dispatch(openWageEntryModal());
-  };
-
-  const handleLoadSampleData = () => {
-    const sampleData = [...SAMPLE_DATA[country]];
-    dispatch(loadSampleData(sampleData));
-    toast.success(SUCCESS_MESSAGES.SAMPLE_DATA_LOADED);
-  };
-
-  const handleDeleteEntry = (id: string) => {
-    const entry = entries.find(e => e.id === id);
-    if (!entry) return;
-
-    const confirmed = window.confirm(
-      `Delete entry from ${format(parseDateOnly(entry.date), DATE_FORMATS.DISPLAY)}?`
-    );
-
-    if (confirmed) {
-      dispatch(deleteWageEntry(id));
-      toast.success(SUCCESS_MESSAGES.ENTRY_DELETED);
-    }
+  const handleDelete = () => {
+    if (deletingId) dispatch(deleteWageEntry(deletingId));
+    setDeletingId(null);
+    toast.success(SUCCESS_MESSAGES.ENTRY_DELETED);
   };
 
   const handleClearAll = () => {
     dispatch(clearAllEntries());
-    setShowClearConfirm(false);
+    closeDialog();
     toast.success(SUCCESS_MESSAGES.ALL_ENTRIES_CLEARED);
   };
 
   const handleRefreshCPIData = () => {
-    const loadingToast = toast.loading('Refreshing CPI data...');
-    dispatch(fetchCPIData({ country, forceRefresh: true }))
+    const loadingToast = toast.loading('Refreshing inflation data');
+    dispatch(fetchCPIData({ country }))
       .unwrap()
       .then(() => {
-        toast.success('CPI data refreshed', { id: loadingToast });
+        toast.success('Inflation data refreshed', { id: loadingToast });
       })
       .catch(() => {
-        // The rejected thunk sets the shared cpi `error`; clear it so a later
-        // country switch isn't blocked by this failed refresh. Surface the
-        // failure to the user via the toast instead.
-        dispatch(clearError());
-        toast.error('Could not refresh CPI data', { id: loadingToast });
+        toast.error('Couldn’t refresh inflation data', { id: loadingToast });
       });
   };
 
-  const formatCurrency = (amount: number) => {
-    const formatted = new Intl.NumberFormat('en-US', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
-    return `${countryInfo.currencySymbol}${formatted}`;
-  };
+  const Row = isWide ? WageEntryTableRow : WageEntryListItem;
+  const rows = metrics.map(entryMetrics => {
+    const { id } = entryMetrics.entry;
+    return (
+      <Row
+        key={id}
+        metrics={entryMetrics}
+        country={country}
+        isExpanded={expandedId === id}
+        onToggle={() => setExpandedId(expandedId === id ? null : id)}
+        onShowDetails={cpiData ? () => setDetailsId(id) : undefined}
+        onEdit={() => dispatch(openWageEntryModal(id))}
+        onDelete={() => setDeletingId(id)}
+      />
+    );
+  });
 
   return (
-    <div className="card p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <h2
-            className="text-xl font-medium"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            Wage History
-          </h2>
-          {entries.length > 0 && (
-            <span className="tag">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {entries.length > 0 && (
+    <section aria-labelledby="history">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h2 id="history" className="text-2xl">{hasEntries ? 'Your pay history' : 'Have a spreadsheet?'}</h2>
+        <div className="no-print flex items-center gap-1">
+          {hasEntries && (
             <>
               {entryMode === 'annual' && (
-                <button
-                  onClick={() => setShowSettings(true)}
-                  className="btn-ghost"
-                  title="Settings"
-                >
-                  <i className="fas fa-sliders-h"></i>
+                <button onClick={() => setOpenDialog('settings')} className="btn-ghost" title="Calculation settings" aria-label="Calculation settings">
+                  <Icon name="settings" size={18} />
                 </button>
               )}
-              <button
-                onClick={() => setShowClearConfirm(true)}
-                className="btn-ghost text-[var(--error)]"
-                title="Clear all"
-              >
-                <i className="fas fa-trash-alt"></i>
+              <button onClick={() => setOpenDialog('clear')} className="btn-ghost" title="Clear all" aria-label="Clear all entries">
+                <Icon name="trash" size={18} />
               </button>
             </>
           )}
-          {FEATURE_FLAGS.ENABLE_CSV_IMPORT && (
-            <button
-              onClick={() => setShowImportModal(true)}
-              className="btn-secondary"
-              title="Import from CSV"
-            >
-              <i className="fas fa-file-import mr-1.5"></i>
-              Import
-            </button>
-          )}
-          <button onClick={handleAddEntry} className="btn-primary">
-            Add Entry
+          <button onClick={() => setOpenDialog('import')} className={`btn-secondary ${hasEntries ? 'ml-1' : ''}`} title="Import from CSV">
+            <Icon name="import" />Import
           </button>
+          {hasEntries && (
+            <button onClick={() => dispatch(openWageEntryModal())} className="btn-primary ml-1">Add entry</button>
+          )}
         </div>
       </div>
 
-      {/* Table or Empty State */}
-      {entries.length > 0 ? (
-        <div className="overflow-x-auto -mx-4 sm:-mx-6">
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="pl-4 sm:pl-6 w-8"></th>
-                <th className="text-left">
-                  <Tooltip content="When you earned this wage">Date</Tooltip>
-                </th>
-                <th className="text-right">
-                  <Tooltip content="Original gross pay at the time. Paycheck entries also show the annualized equivalent.">Gross Pay</Tooltip>
-                </th>
-                <th className="text-right">
-                  <Tooltip content="Nominal income change from previous entry. Paycheck entries are compared on annualized amounts.">Gain/Loss</Tooltip>
-                </th>
-                <th className="text-right">
-                  <Tooltip content="How much prices rose between entries (CPI)">Inflation</Tooltip>
-                </th>
-                <th className="text-right">
-                  <Tooltip content="Your gain/loss adjusted for inflation — did your raise beat rising prices?">Real Gain/Loss</Tooltip>
-                </th>
-                <th className="text-right pr-4 sm:pr-6">
-                  <Tooltip content="What your wage is worth in today's dollars. Shown per year for paycheck entries.">Today's Value</Tooltip>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <AnimatePresence mode="popLayout">
-                {entries.map((entry, index) => {
-                  const isAnnualEntry = entry.entryType.includes('annual');
+      {!hasEntries && (
+        <p className="max-w-[62ch] text-secondary">Import a CSV file with a date and an amount on each row. The import window has templates.</p>
+      )}
 
-                  const todaysValue = cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(entry), entry.date, cpiData, isAnnualEntry, calculationType)
-                    : null;
-                  const previousEntry = index > 0 ? entries[index - 1] : undefined;
-                  const previousIsAnnual = previousEntry?.entryType.includes('annual') || false;
-                  const previousTodaysValue = previousEntry && cpiData
-                    ? adjustToLatestCPI(getAnnualizedAmount(previousEntry), previousEntry.date, cpiData, previousIsAnnual, calculationType)
-                    : null;
-
-                  const nominalChange = previousEntry
-                    ? calculatePercentageChange(getAnnualizedAmount(entry), getAnnualizedAmount(previousEntry))
-                    : null;
-                  const realChange = todaysValue && previousTodaysValue
-                    ? calculatePercentageChange(todaysValue, previousTodaysValue)
-                    : null;
-                  const inflationRate = previousEntry && cpiData
-                    ? calculateInflationRate(
-                        previousEntry.date,
-                        entry.date,
-                        cpiData,
-                        isAnnualEntry,
-                        calculationType
-                      )
-                    : null;
-
-                  return (
-                    <EditableTableRow
-                      key={entry.id}
-                      entry={entry}
-                      index={index}
-                      entryMode={entryMode}
-                      onDelete={() => handleDeleteEntry(entry.id)}
-                      formatCurrency={formatCurrency}
-                      todaysValue={todaysValue}
-                      nominalChange={nominalChange}
-                      realChange={realChange}
-                      inflationRate={inflationRate}
-                      cpiDataLoaded={!!cpiData}
-                      previousEntry={previousEntry}
-                      cpiData={cpiData}
-                      calculationType={calculationType}
-                      country={country}
-                    />
-                  );
-                })}
-              </AnimatePresence>
-            </tbody>
-          </table>
-        </div>
+      {hasEntries && (isWide ? (
+        <table className="w-full">
+          <thead>
+            <tr className="text-sm text-muted">
+              <th scope="col" className="pb-2 pl-8 text-left font-normal">Date</th>
+              {COLUMNS.map(({ name, help }, i) => (
+                <th key={name} scope="col" className={`pb-2 pl-4 text-right font-normal ${i === COLUMNS.length - 1 ? 'pr-2' : ''}`}>
+                  <Tooltip content={help}>{name}</Tooltip>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{rows}</tbody>
+        </table>
       ) : (
-        <motion.div
-          className="text-center py-16"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+        <ul>{rows}</ul>
+      ))}
+
+      <div className="mt-6 flex items-start justify-between gap-4 border-t border-border pt-4 text-sm text-muted">
+        <p>
+          Prices: {COUNTRIES[country].cpiSource}
+          {cpiDateRange && `, through ${format(parseDateOnly(cpiDateRange.maxDate), DATE_FORMATS.DISPLAY_LONG_MONTH)}`}.
+          {hasEntries && entryMode === 'annual' &&
+            ` Years use ${calculationType === 'annual-average' ? 'average prices for the year' : 'December prices'}.`}
+        </p>
+        <button
+          onClick={handleRefreshCPIData}
+          disabled={cpiLoading}
+          className="no-print flex items-center gap-1.5 hover:text-ink disabled:opacity-50"
+          aria-label="Refresh inflation data"
         >
-          <p className="text-[var(--text-muted)] mb-6">
-            Add your wage data to see how your purchasing power has changed.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-            <button onClick={handleAddEntry} className="btn-primary">
-              Add First Entry
-            </button>
-            <span className="text-[var(--text-muted)]">or</span>
-            <button onClick={handleLoadSampleData} className="btn-secondary">
-              Load Sample Data
-            </button>
-          </div>
-        </motion.div>
-      )}
-
-      {/* One entry hint */}
-      {entries.length === 1 && (
-        <div className="mt-4 p-3 bg-[var(--border-light)] rounded-md">
-          <p className="text-sm text-[var(--text-secondary)]">
-            Add one more entry to see your wage growth analysis.
-          </p>
-        </div>
-      )}
-
-      {/* Footer info */}
-      <div className="mt-6 pt-4 border-t border-[var(--border)]">
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-[var(--text-muted)]">
-            {countryInfo.currency} • {countryInfo.cpiSource}
-            {entries.length > 0 && (
-              <span>
-                {' '}• {entryMode === 'annual'
-                  ? `${calculationType === 'annual-average' ? 'Annual average' : 'December'} CPI`
-                  : 'Monthly CPI'
-                }
-              </span>
-            )}
-            {cpiDateRange?.maxDate && (
-              <span> • Data through {format(parseDateOnly(cpiDateRange.maxDate), DATE_FORMATS.DISPLAY_MONTH_YEAR)}</span>
-            )}
-          </p>
-          <button
-            onClick={handleRefreshCPIData}
-            disabled={cpiLoading}
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors disabled:opacity-50"
-            aria-label="Refresh CPI data"
-            title="Reload the latest CPI data"
-          >
-            <i className={`fas fa-sync-alt ${cpiLoading ? 'fa-spin' : ''}`} aria-hidden="true"></i>
-            <span className="ml-1.5 hidden sm:inline">Refresh</span>
-          </button>
-        </div>
+          <Icon name="refresh" size={14} className={cpiLoading ? 'animate-spin' : ''} />
+          Refresh
+        </button>
       </div>
 
       <ConfirmDialog
-        isOpen={showClearConfirm}
+        isOpen={openDialog === 'clear'}
         onConfirm={handleClearAll}
-        onCancel={() => setShowClearConfirm(false)}
-        title="Clear All Entries"
-        message="Delete all wage entries? This cannot be undone."
-        confirmText="Clear All"
-        cancelText="Cancel"
+        onCancel={closeDialog}
+        title="Clear all entries?"
+        message={`This deletes ${entries.length === 1 ? 'your entry' : `all ${entries.length} entries`}. You can’t undo it.`}
+        confirmText="Clear all"
       />
-
-      <TableSettings
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
+      <ConfirmDialog
+        isOpen={!!deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setDeletingId(null)}
+        title="Delete this entry?"
+        message={deleting
+          ? `${formatMoney(deleting.amount, country)} from ${formatEntryDate(deleting)}. You can’t undo it.`
+          : ''}
+        confirmText="Delete"
       />
-
-      {FEATURE_FLAGS.ENABLE_CSV_IMPORT && (
-        <CSVImportModal
-          isOpen={showImportModal}
-          onClose={() => setShowImportModal(false)}
+      <TableSettings isOpen={openDialog === 'settings'} onClose={closeDialog} />
+      <CSVImportModal isOpen={openDialog === 'import'} onClose={closeDialog} />
+      {details && cpiData && (
+        <CalculationDetails
+          onClose={() => setDetailsId(null)}
+          metrics={details}
+          cpiData={cpiData}
+          calculationType={calculationType}
+          country={country}
         />
       )}
-    </div>
+    </section>
   );
 };

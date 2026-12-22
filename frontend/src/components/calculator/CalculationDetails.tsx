@@ -1,273 +1,149 @@
 import React from 'react';
 import { format } from 'date-fns';
 import { Modal } from '../ui/Modal';
-import { getLatestCPI, getCPIForDate, formatPercentage, getPercentageColorClass, calculateInflationRate, getAnnualizedAmount, getPeriodsPerYear, getEntryPayFrequency } from '../../utils/inflationCalculator';
+import {
+  formatPercentage,
+  getAnnualizedAmount,
+  getCPIForDate,
+  getEntryPayFrequency,
+  getLatestCPI,
+  getPercentageColorClass,
+  getPeriodsPerYear,
+  isAnnual,
+} from '../../utils/inflationCalculator';
 import { parseDateOnly } from '../../utils/dates';
+import { formatMoney } from '../../utils/format';
+import { formatEntryDate, type EntryMetrics } from '../../utils/wageSummary';
 import { COUNTRIES, DATE_FORMATS, PAY_FREQUENCIES } from '../../constants';
 import type { WageEntry, CPIData, TableSettings } from '../../types';
 
 interface CalculationDetailsProps {
-  isOpen: boolean;
   onClose: () => void;
-  entry: WageEntry;
-  previousEntry?: WageEntry;
-  cpiData: CPIData | null;
+  metrics: EntryMetrics;
+  cpiData: CPIData;
   calculationType: TableSettings['cpiCalculationType'];
   country: string;
 }
 
+const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex justify-between gap-4">
+    <dt className="text-secondary">{label}</dt>
+    <dd className="text-right">{children}</dd>
+  </div>
+);
+
+const Formula: React.FC<{ title?: string; result: string; color?: string; children: React.ReactNode }> = ({
+  title,
+  result,
+  color = '',
+  children,
+}) => (
+  <div className="rounded-lg bg-subtle p-4 text-sm tabular-nums">
+    {title && <h4 className="mb-1 text-base font-medium">{title}</h4>}
+    {children}
+    <p className="mt-2 flex items-baseline justify-between gap-4">
+      <span className="text-secondary">Result</span>
+      <span className={`text-base font-semibold ${color}`}>{result}</span>
+    </p>
+  </div>
+);
+
 export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
-  isOpen,
   onClose,
-  entry,
-  previousEntry,
+  metrics,
   cpiData,
   calculationType,
-  country
+  country,
 }) => {
-  if (!cpiData) {
-    return (
-      <Modal isOpen={isOpen} onClose={onClose} title="Calculation Details">
-        <div className="p-6">
-          <p className="text-muted">CPI data is not available yet.</p>
-        </div>
-      </Modal>
-    );
-  }
+  const { entry, previousEntry, todaysValue, previousTodaysValue, nominalChange, inflationRate, realChange } = metrics;
+  const annual = isAnnual(entry);
+  const pay = getAnnualizedAmount(entry);
+  const latest = getLatestCPI(cpiData);
+  const cpiOf = (of: WageEntry) => getCPIForDate(of.date, cpiData, isAnnual(of), calculationType);
+  const entryCPI = cpiOf(entry);
+  const previousCPI = previousEntry ? cpiOf(previousEntry) : null;
 
-  const isAnnualEntry = entry.entryType.includes('annual');
+  const money = (amount: number) => formatMoney(amount, country, 2);
+  const perYear = (amount: number) => `${money(amount)}${annual ? '' : '/yr'}`;
+  const annualized = (of: WageEntry) =>
+    `${money(of.amount)} × ${getPeriodsPerYear(of.payFrequency)} = ${perYear(getAnnualizedAmount(of))}`;
+
   const entryDate = parseDateOnly(entry.date);
-  const entryCPI = getCPIForDate(entry.date, cpiData, isAnnualEntry, calculationType);
-  const latestCPIData = getLatestCPI(cpiData);
-  const countryInfo = COUNTRIES[country];
+  const cpiPeriod = annual
+    ? `${entryDate.getFullYear()} ${calculationType === 'december' ? 'December' : 'average'}`
+    : format(entryDate, DATE_FORMATS.DISPLAY_MONTH_YEAR);
 
-  const isPaycheckEntry = entry.entryType === 'point-in-time';
-  const annualizedAmount = getAnnualizedAmount(entry);
-  const periods = getPeriodsPerYear(entry.payFrequency);
-  const previousAnnualized = previousEntry ? getAnnualizedAmount(previousEntry) : null;
-
-  // Calculate today's value
-  const todaysValue = entryCPI && latestCPIData
-    ? annualizedAmount * (latestCPIData.value / entryCPI)
-    : null;
-
-  // Calculate growth percentages if previous entry exists
-  let nominalGrowth: number | null = null;
-  let realGrowth: number | null = null;
-  let inflationRate: number | null = null;
-  let previousCPI: number | null = null;
-  let previousTodaysValue: number | null = null;
-
-  if (previousEntry && previousAnnualized !== null) {
-    const previousIsAnnual = previousEntry.entryType.includes('annual');
-    previousCPI = getCPIForDate(previousEntry.date, cpiData, previousIsAnnual, calculationType);
-
-    if (previousCPI && latestCPIData) {
-      previousTodaysValue = previousAnnualized * (latestCPIData.value / previousCPI);
-    }
-
-    // Nominal growth
-    nominalGrowth = ((annualizedAmount - previousAnnualized) / previousAnnualized) * 100;
-
-    // Inflation rate between entries
-    inflationRate = calculateInflationRate(
-      previousEntry.date,
-      entry.date,
-      cpiData,
-      isAnnualEntry,
-      calculationType
-    );
-
-    // Real growth
-    if (todaysValue && previousTodaysValue) {
-      realGrowth = ((todaysValue - previousTodaysValue) / previousTodaysValue) * 100;
-    }
-  }
-
-  const formatCurrency = (amount: number) => {
-    const formatted = new Intl.NumberFormat('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(amount);
-    return `${countryInfo.currencySymbol}${formatted}`;
-  };
+  const heading = 'mb-2 font-sans font-semibold';
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Calculation Details">
-      <div className="p-6 space-y-6">
-        {/* Entry Information */}
-        <div>
-          <h3 className="text-sm font-semibold text-muted mb-3">Entry Information</h3>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-secondary">Date:</span>
-              <span>{format(entryDate, DATE_FORMATS.DISPLAY)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-secondary">Amount:</span>
-              <span>{formatCurrency(entry.amount)}</span>
-            </div>
-            {isPaycheckEntry && (
-              <div className="flex justify-between">
-                <span className="text-secondary">Pay Frequency:</span>
-                <span>{PAY_FREQUENCIES[getEntryPayFrequency(entry)].label}</span>
-              </div>
-            )}
-            {entry.label && (
-              <div className="flex justify-between">
-                <span className="text-secondary">Label:</span>
-                <span>{entry.label}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-secondary">Entry Type:</span>
-              <span className="capitalize">{entry.entryType.replace('-', ' ')}</span>
-            </div>
-          </div>
-        </div>
+    <Modal isOpen onClose={onClose} title="How this was calculated">
+      <div className="space-y-6 px-6 pt-4 pb-6">
+        <section>
+          <h3 className={heading}>Entry</h3>
+          <dl className="space-y-1.5 text-sm">
+            <Row label="Date">{formatEntryDate(entry)}</Row>
+            <Row label="Amount">{money(entry.amount)}</Row>
+            {!annual && <Row label="Pay frequency">{PAY_FREQUENCIES[getEntryPayFrequency(entry)].label}</Row>}
+            {entry.label && <Row label="Label">{entry.label}</Row>}
+            <Row label="Type">{annual ? 'Annual salary' : 'Paycheck'}</Row>
+          </dl>
+        </section>
 
-        {/* CPI Values */}
-        <div>
-          <h3 className="text-sm font-semibold text-muted mb-3">CPI Values</h3>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-secondary">
-                {isAnnualEntry && calculationType === 'annual-average' 
-                  ? `${entryDate.getFullYear()} Annual Average CPI:`
-                  : isAnnualEntry && calculationType === 'december'
-                  ? `${entryDate.getFullYear()} December CPI:`
-                  : `${format(entryDate, 'MMMM yyyy')} CPI:`
-                }
-              </span>
-              <span>{entryCPI ? entryCPI.toFixed(2) : 'N/A'}</span>
-            </div>
-            {latestCPIData && (
-              <div className="flex justify-between">
-                <span className="text-secondary">
-                  Latest CPI ({format(parseDateOnly(latestCPIData.date), DATE_FORMATS.DISPLAY_MONTH_YEAR)}):
-                </span>
-                <span>{latestCPIData.value.toFixed(2)}</span>
-              </div>
+        <section>
+          <h3 className={heading}>Price index (CPI)</h3>
+          <dl className="space-y-1.5 text-sm">
+            <Row label={cpiPeriod}>{entryCPI?.toFixed(2) ?? 'Not available'}</Row>
+            {latest && (
+              <Row label={`Latest (${format(parseDateOnly(latest.date), DATE_FORMATS.DISPLAY_MONTH_YEAR)})`}>
+                {latest.value.toFixed(2)}
+              </Row>
             )}
-          </div>
-        </div>
+          </dl>
+        </section>
 
-        {/* Today's Value Calculation */}
-        {entryCPI && latestCPIData && (
-          <div>
-            <h3 className="text-sm font-semibold text-muted mb-3">Today's Value Calculation</h3>
-            <div className="bg-surface-secondary p-4 rounded-lg space-y-3">
-              {isPaycheckEntry && (
-                <div className="text-sm font-mono">
-                  Annualized: {formatCurrency(entry.amount)} × {periods} = {formatCurrency(annualizedAmount)}/yr
-                </div>
-              )}
-              <div className="text-sm font-mono">
-                {formatCurrency(annualizedAmount)} × ({latestCPIData.value.toFixed(2)} / {entryCPI.toFixed(2)})
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-secondary">Result:</span>
-                <span className="text-lg font-semibold">
-                  {todaysValue ? formatCurrency(todaysValue) : 'N/A'}
-                </span>
-              </div>
-            </div>
-          </div>
+        {todaysValue !== null && entryCPI && latest && (
+          <section>
+            <h3 className={heading}>Today’s value</h3>
+            <Formula result={perYear(todaysValue)}>
+              {!annual && <p>{annualized(entry)}</p>}
+              <p>{perYear(pay)} × ({latest.value.toFixed(2)} / {entryCPI.toFixed(2)})</p>
+            </Formula>
+          </section>
         )}
 
-        {/* Growth Calculations */}
-        {previousEntry && previousAnnualized !== null && (
-          <div>
-            <h3 className="text-sm font-semibold text-muted mb-3">Growth Calculations</h3>
-            <div className="space-y-3">
-              {/* Nominal Growth */}
-              <div className="bg-surface-secondary p-4 rounded-lg">
-                <h4 className="text-xs font-medium text-muted mb-2">Change (Nominal Growth)</h4>
-                {isPaycheckEntry && (
-                  <div className="text-sm font-mono mb-2 space-y-1">
-                    <div>Annualized: {formatCurrency(entry.amount)} × {periods} = {formatCurrency(annualizedAmount)}/yr</div>
-                    <div>Previous: {formatCurrency(previousEntry.amount)} × {getPeriodsPerYear(previousEntry.payFrequency)} = {formatCurrency(previousAnnualized)}/yr</div>
-                  </div>
-                )}
-                <div className="text-sm font-mono mb-2">
-                  ({formatCurrency(annualizedAmount)}{isPaycheckEntry ? '/yr' : ''} - {formatCurrency(previousAnnualized)}{isPaycheckEntry ? '/yr' : ''}) / {formatCurrency(previousAnnualized)}{isPaycheckEntry ? '/yr' : ''} × 100
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-secondary">Result:</span>
-                  <span className={`font-semibold ${getPercentageColorClass(nominalGrowth)}`}>
-                    {formatPercentage(nominalGrowth)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Inflation Rate */}
-              {entryCPI && previousCPI && (
-                <div className="bg-surface-secondary p-4 rounded-lg">
-                  <h4 className="text-xs font-medium text-muted mb-2">Inflation (CPI Change)</h4>
-                  <div className="text-sm font-mono mb-2">
-                    ({entryCPI.toFixed(2)} - {previousCPI.toFixed(2)}) / {previousCPI.toFixed(2)} × 100
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-secondary">Result:</span>
-                    <span className="font-semibold text-[var(--text-secondary)]">
-                      {formatPercentage(inflationRate)}
-                    </span>
-                  </div>
-                </div>
+        {previousEntry && (
+          <section className="space-y-3">
+            <h3 className={heading}>Since the previous entry</h3>
+            <Formula title="Gain/loss" result={formatPercentage(nominalChange)} color={getPercentageColorClass(nominalChange)}>
+              {!annual && (
+                <>
+                  <p>Now: {annualized(entry)}</p>
+                  <p>Before: {annualized(previousEntry)}</p>
+                </>
               )}
-
-              {/* Real Growth */}
-              {todaysValue && previousTodaysValue && (
-                <div className="bg-surface-secondary p-4 rounded-lg">
-                  <h4 className="text-xs font-medium text-muted mb-2">Real Growth (Buying Power Change)</h4>
-                  <div className="text-sm font-mono mb-2">
-                    ({formatCurrency(todaysValue)}{isPaycheckEntry ? '/yr' : ''} - {formatCurrency(previousTodaysValue)}{isPaycheckEntry ? '/yr' : ''}) / {formatCurrency(previousTodaysValue)}{isPaycheckEntry ? '/yr' : ''} × 100
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-secondary">Result:</span>
-                    <span className={`font-semibold ${getPercentageColorClass(realGrowth)}`}>
-                      {formatPercentage(realGrowth)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-secondary mt-2 pt-2 border-t border-border">
-                    {realGrowth !== null && realGrowth > 0 ? (
-                      <span className="text-green-600 dark:text-green-400">Your buying power increased</span>
-                    ) : realGrowth !== null && realGrowth < 0 ? (
-                      <span className="text-red-600 dark:text-red-400">Your buying power decreased</span>
-                    ) : (
-                      <span>Your buying power stayed the same</span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+              <p>
+                ({perYear(pay)} − {perYear(getAnnualizedAmount(previousEntry))}) / {perYear(getAnnualizedAmount(previousEntry))}
+              </p>
+            </Formula>
+            {entryCPI && previousCPI && (
+              <Formula title="Inflation" result={formatPercentage(inflationRate)}>
+                <p>({entryCPI.toFixed(2)} − {previousCPI.toFixed(2)}) / {previousCPI.toFixed(2)}</p>
+              </Formula>
+            )}
+            {todaysValue !== null && previousTodaysValue !== null && (
+              <Formula title="Real gain/loss" result={formatPercentage(realChange)} color={getPercentageColorClass(realChange)}>
+                <p>({perYear(todaysValue)} − {perYear(previousTodaysValue)}) / {perYear(previousTodaysValue)}</p>
+              </Formula>
+            )}
+          </section>
         )}
 
-        {/* Info Section */}
-        <div className="border-t border-border pt-4">
-          <div className="flex items-start space-x-2">
-            <i className="fas fa-info-circle text-accent mt-0.5 text-sm"></i>
-            <div className="text-xs text-secondary space-y-1">
-              <p>
-                <strong>CPI (Consumer Price Index)</strong> measures the average change in prices 
-                over time that consumers pay for goods and services.
-              </p>
-              <p>
-                Data source: {countryInfo.cpiSource}
-              </p>
-              {isAnnualEntry && calculationType === 'annual-average' && (
-                <p>
-                  Annual average CPI is calculated by averaging all 12 monthly CPI values for the year.
-                </p>
-              )}
-              {isPaycheckEntry && (
-                <p>
-                  Paycheck amounts are annualized (amount × pay periods per year) before comparison, so entries with different pay frequencies can be compared fairly.
-                </p>
-              )}
-            </div>
-          </div>
+        <div className="space-y-1 border-t border-border pt-4 text-sm text-muted">
+          <p>
+            The consumer price index (CPI) tracks the average price of what households buy.
+            Source: {COUNTRIES[country].cpiSource}.
+          </p>
+          {!annual && <p>Paychecks are multiplied by the number of pay periods in a year, so different pay schedules compare fairly.</p>}
         </div>
       </div>
     </Modal>

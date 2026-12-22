@@ -13,6 +13,7 @@ const initialState: CPIDataState = {
   },
   loading: false,
   error: null,
+  errorCountry: null,
   lastFetch: null
 };
 
@@ -33,7 +34,7 @@ const calculateDateRange = (cpiData: CPIData): CPIDateRange => {
 // Async thunk for fetching CPI data with optional series support
 export const fetchCPIData = createAsyncThunk(
   'cpi/fetchCPIData',
-  async ({ country, series, forceRefresh = false }: { country: Country; series?: string; forceRefresh?: boolean }, { rejectWithValue }) => {
+  async ({ country, series }: { country: Country; series?: string }, { rejectWithValue }) => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.REQUEST_TIMEOUT);
@@ -45,12 +46,10 @@ export const fetchCPIData = createAsyncThunk(
 
       const response = await fetch(url, {
         signal: controller.signal,
-        // Bypass browser cache when force refreshing
-        cache: forceRefresh ? 'no-store' : 'default',
-        headers: {
-          'Accept': 'application/json',
-          ...(forceRefresh ? {} : { 'Cache-Control': 'max-age=3600' })
-        }
+        // The files carry no Cache-Control header, so by default a browser may reuse an old
+        // copy for weeks. 'no-cache' asks the server first and gets a 304 if nothing changed.
+        cache: 'no-cache',
+        headers: { 'Accept': 'application/json' }
       });
       
       clearTimeout(timeoutId);
@@ -145,6 +144,7 @@ const cpiSlice = createSlice({
       .addCase(fetchCPIData.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string || 'Failed to fetch CPI data';
+        state.errorCountry = action.meta.arg.country;
       })
       
       // All countries fetch
@@ -195,7 +195,9 @@ export const selectCPIValue = (state: { cpiData: CPIDataState }, country: Countr
 };
 
 export const selectCPILoading = (state: { cpiData: CPIDataState }) => state.cpiData.loading;
-export const selectCPIError = (state: { cpiData: CPIDataState }) => state.cpiData.error;
+/** The last failed load, if it was for this country. */
+export const selectCPIError = (state: { cpiData: CPIDataState }, country: Country) =>
+  state.cpiData.errorCountry === country ? state.cpiData.error : null;
 export const selectLastFetch = (state: { cpiData: CPIDataState }) => state.cpiData.lastFetch;
 
 export { cpiSlice };

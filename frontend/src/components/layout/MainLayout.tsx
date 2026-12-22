@@ -1,20 +1,11 @@
 import React from 'react';
 import { Header } from './Header';
 import { Footer } from './Footer';
-import type { BaseComponentProps } from '../../types';
 
-interface MainLayoutProps extends BaseComponentProps {
-  children: React.ReactNode;
-}
-
-export const MainLayout: React.FC<MainLayoutProps> = ({ children, className = '' }) => {
-  return (
-    <div className={`min-h-screen flex flex-col bg-[var(--background)] ${className}`}>
-      <Header />
-      <main className="flex-1">
-        {children}
-      </main>
-      <Footer />
-    </div>
-  );
-};
+export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="flex min-h-screen flex-col">
+    <Header />
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+    <Footer />
+  </div>
+);

@@ -21,7 +21,7 @@ This application allows users to:
 - **Animations**: Framer Motion
 - **Charts**: Recharts
 - **Date Handling**: date-fns
-- **Icons**: Font Awesome
+- **Icons**: Inline SVG (`src/components/ui/Icon.tsx`)
 - **Notifications**: react-hot-toast
 
 ## Features

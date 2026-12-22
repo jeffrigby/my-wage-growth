@@ -1,34 +1,20 @@
 import React from 'react';
 import { useAppSelector } from '../../store';
 import { useCPIData } from '../../hooks/useCPIData';
-import { CPILoadingOverlay } from '../ui/CPILoadingOverlay';
+import { CPIErrorBanner } from '../ui/CPIErrorBanner';
 
 interface CPIDataProviderProps {
   children: React.ReactNode;
 }
 
+/** Loads CPI data for the selected country and reports a failed load. */
 export const CPIDataProvider: React.FC<CPIDataProviderProps> = ({ children }) => {
-  // Get the currently selected country
-  const selectedCountry = useAppSelector(state => state.wageEntries.country);
-  
-  // Use the CPI data hook for the selected country
-  const { 
-    loading, 
-    error, 
-    retry, 
-    hasData
-  } = useCPIData(selectedCountry);
-  
-  // Don't auto-refresh - let the hook handle initial loading
-  // This was causing an infinite loop
-  
+  const country = useAppSelector(state => state.wageEntries.country);
+  const { error, retry, hasData } = useCPIData(country);
+
   return (
     <>
-      <CPILoadingOverlay
-        isLoading={loading && !hasData}
-        error={error && !hasData ? error : null}
-        onRetry={retry}
-      />
+      {error && !hasData && <CPIErrorBanner error={error} onRetry={retry} />}
       {children}
     </>
   );
