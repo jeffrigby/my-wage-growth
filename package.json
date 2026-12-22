@@ -22,7 +22,9 @@
     "frontend:dev": "npm run dev -w frontend",
     "frontend:build": "npm run build -w frontend",
     "frontend:lint": "npm run lint -w frontend",
-    "frontend:preview": "npm run preview -w frontend"
+    "frontend:preview": "npm run preview -w frontend",
+    "deploy:backend": "cd backend && sam build && sam deploy",
+    "deploy:frontend": "node scripts/deploy-frontend.mts"
   },
   "repository": {
     "type": "git",
