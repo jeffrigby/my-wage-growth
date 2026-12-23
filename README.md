@@ -59,7 +59,8 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
 - **Redux Toolkit 2.8** - Predictable state management with listener middleware
 - **React Router 7** - Client-side routing with lazy loading
 - **Tailwind CSS 4.1** - Banknote design system (Anybody + Instrument Sans)
-- **Radix UI** - Accessible tooltip components
+- **Radix UI** - Accessible dialogs, menus and tooltips
+- **Papa Parse** - CSV reading
 - **Motion 15** - Scroll effects, animations and transitions
 - **NumberFlow** - Rolling numbers
 - **react-number-format** - Amount fields

@@ -19,7 +19,7 @@ A responsive web application that helps users visualize their wage growth compar
 - **State Management**: Redux Toolkit v2.8 with listener middleware
 - **Styling**: Tailwind CSS v4.1 with editorial design system
 - **Icons**: Inline SVG (`components/ui/Icon.tsx`) ✅
-- **UI Primitives**: Radix UI ✅ (tooltips)
+- **UI Primitives**: Radix UI ✅ (dialogs, country menu, tooltips)
 - **Charts**: Recharts 3.1 ✅
 - **Date handling**: date-fns ✅
 - **Compression**: pako ✅ (for URL sharing)

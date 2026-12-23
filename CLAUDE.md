@@ -132,7 +132,8 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
   - Dark mode support
   - Responsive design with SVG icons
 - **Data Visualization**: Recharts 3.11
-- **UI Components**: Radix UI Tooltip for accessible tooltips
+- **UI Components**: Radix UI (the unified `radix-ui` package) for dialogs, the country menu and tooltips
+- **CSV reading**: Papa Parse, with the app's own column and row checks in `utils/csvParser.ts`
 
 ## Key Patterns and Conventions
 
@@ -151,7 +152,7 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 - **Error Handling**: Toast notifications with react-hot-toast
 - **Data Persistence**: LocalStorage via Redux listener middleware
 - **Type Safety**: Strict TypeScript with comprehensive interfaces
-- **Accessibility**: Radix UI primitives for tooltips, keyboard navigation, ARIA labels
+- **Accessibility**: Radix UI primitives for dialogs, menus and tooltips, keyboard navigation, ARIA labels
 - **Table UX**: Expandable row drawers instead of action columns (click-to-expand with keyboard support)
 - **Terminology**: "Gross Pay" (not "Amount"), "Change" (not "Raise"), "Gain/Loss" and "Real Gain/Loss" columns
 
@@ -419,6 +420,7 @@ Pay is drawn as a banknote, and inflation cuts it:
 
 ### Code Style
 - When working with CPI data, use the shared utilities for consistency
+- Build dialogs on `ui/Modal.tsx`, not a new focus trap or Escape handler. A document-level Escape listener must skip events that are `defaultPrevented`: Radix has already used them to close the top layer
 - When adding tooltips, use the Radix UI Tooltip component (already installed)
 - Follow the banknote identity in "Design Guidelines": minimal, functional, data-focused
 - Use proper terminology: "Gross Pay" (not "Amount"), "Gain/Loss" and "Real Gain/Loss" for change columns
