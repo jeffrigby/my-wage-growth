@@ -13,7 +13,7 @@ import { openWageEntryModal } from '../store/slices/uiSlice';
 import { startWithPay } from '../store/slices/wageEntriesSlice';
 import { parseDateOnly } from '../utils/dates';
 import { formatMoney } from '../utils/format';
-import { comparePay, getPriceCurve, getVerdict } from '../utils/landing';
+import { comparePay, getPayAnswers, getPriceCurve, getVerdict } from '../utils/landing';
 
 const PLAIN_CURVE: number[] = [];
 
@@ -42,26 +42,6 @@ export const LandingPage: React.FC = () => {
   const result = comparePay(pay.oldPay, pay.year, pay.newPay, cpiData);
   const verdict = result && getVerdict(result);
   const gap = result ? result.lastPay - result.neededPay : 0;
-
-  const moments = result && [
-    {
-      when: 'Asking for a raise',
-      figure: money(result.neededPay),
-      text: `This only gets you back to what you had in ${pay.year}. ${gap < 0
-        ? 'A real raise starts above it.'
-        : 'You’re already past it, so the next raise can be a real one.'}`,
-    },
-    {
-      when: 'Weighing an offer',
-      figure: money((pay.newPay * pay.oldPay) / result.neededPay),
-      text: `An offer of ${money(pay.newPay)} today buys what this did in ${pay.year}. Compare offers by what they buy.`,
-    },
-    {
-      when: 'Looking back',
-      figure: `${((result.neededPay / pay.oldPay - 1) * 100).toFixed(0)}%`,
-      text: `How much prices rose from ${pay.year} to ${latestYear}. Add each year’s pay to see which raises beat them.`,
-    },
-  ];
 
   // Only the visitor's own pay goes to the calculator, never the example, and saved entries are left alone
   const hasOwnPay = !!typed.oldPay && !!typed.newPay && !!result;
@@ -135,22 +115,22 @@ export const LandingPage: React.FC = () => {
 
       {cpiData && <PayExamples country={country} cpiData={cpiData} />}
 
-      {moments && (
-        <section aria-labelledby="moments" className="pb-20 sm:pb-28">
-          <div className="wrap grid gap-x-16 gap-y-12 lg:grid-cols-[2fr_3fr]">
-            <div>
-              <h2 id="moments" className="display-lg">Know your number before you need it</h2>
-              <p className="mt-6 max-w-[44ch] text-lg text-secondary">
-                Worked out from the pay at the top of this page: {money(pay.oldPay)} in {pay.year} and {money(pay.newPay)} now.
-              </p>
-            </div>
-            {/* Set like a payslip: what it is on the left, the amount on the right */}
-            <dl className="border-t-2 border-ink">
-              {moments.map(({ when, figure, text }) => (
-                <div key={when} className="grid items-baseline gap-x-8 gap-y-1 border-b border-border py-6 sm:grid-cols-[1fr_auto]">
-                  <dt className="text-xl font-semibold">{when}</dt>
-                  <dd className="font-display text-3xl font-bold tracking-tight sm:text-right sm:text-4xl">{figure}</dd>
-                  <dd className="max-w-[52ch] text-lg text-secondary">{text}</dd>
+      {result && (
+        <section aria-labelledby="answers" className="pb-20 sm:pb-28">
+          <div className="wrap">
+            <h2 id="answers" className="display-lg max-w-[18ch]">Three answers for your next pay talk</h2>
+            <p className="mt-6 max-w-[56ch] text-lg text-secondary">
+              {hasOwnPay ? 'You' : 'Say you'} made {money(pay.oldPay)} in {pay.year} and make {money(pay.newPay)} now.
+            </p>
+            <dl className="mt-12 border-t-2 border-ink">
+              {getPayAnswers(result, pay.year, money).map(({ question, answer, why, tone }) => (
+                <div key={question} className="grid gap-x-16 gap-y-4 border-b border-border py-8 md:grid-cols-[2fr_3fr] lg:py-10">
+                  <dt className="max-w-[26ch] text-balance text-xl font-semibold sm:text-2xl">{question}</dt>
+                  <dd>
+                    <p className={`font-display text-4xl font-bold leading-none tracking-tight sm:text-5xl ${
+                      tone === 'behind' ? 'text-negative' : tone === 'ahead' ? 'text-positive' : ''}`}>{answer}</p>
+                    <p className="mt-4 max-w-[52ch] text-pretty text-lg text-secondary">{why}</p>
+                  </dd>
                 </div>
               ))}
             </dl>
