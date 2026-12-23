@@ -18,7 +18,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: [
         'node_modules/',
-        'src/test/',
+        'src/test/**',
         '**/*.d.ts',
         '**/*.config.*',
         '**/coverage/**',
@@ -27,9 +27,9 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@/lib': path.resolve(__dirname, './src/lib'),
-      '@/handlers': path.resolve(__dirname, './src/handlers'),
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@/lib': path.resolve(import.meta.dirname, './src/lib'),
+      '@/handlers': path.resolve(import.meta.dirname, './src/handlers'),
     },
   },
 }); 
