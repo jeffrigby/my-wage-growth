@@ -270,68 +270,74 @@ my-wage-growth/
 │   ├── template.yaml       # SAM/CloudFormation template
 │   └── package.json
 │
+├── infra/                  # Deploy roles, their parameters and the stack policy
+├── scripts/                # Deploy and promotion scripts
+├── .github/workflows/      # Checks, dev deploy, promotion
+│
 ├── CLAUDE.md               # AI agent guidance
 └── README.md               # This file
 ```
 
 ## Deployment
 
-### Backend Deployment (AWS)
+Trunk-based: `main` is the trunk, and GitHub Actions does every deploy.
 
-The backend uses AWS SAM for infrastructure as code.
+| | Dev | Production |
+| --- | --- | --- |
+| Stack | `wage-growth-backend-sandbox` | `wage-growth-prod` |
+| Changes when | A pull request merges to `main` (`deploy.yml`) | Someone promotes a build dev has run (`promote.yml`) |
+| Deploy roles | `wage-growth-deploy-dev` (`infra/dev.json`) | `wage-growth-deploy-prod` (`infra/prod.json`) |
 
-**First-time setup:**
+Dev keeps the name it had when it was the only stack, because a stack cannot be renamed.
 
-```bash
-cd backend
-sam build
-sam deploy --guided
-```
+1. A pull request runs `ci.yml`. `ci-ok` must pass before it can merge.
+2. The merge runs the same checks again on `main`, and `scripts/deploy.mts` ships the build they made to dev: the stack, then the site.
+3. A promotion ships that same build to production without rebuilding it, and tags the commit `release-<yyyymmdd>.<n>`.
 
-This will prompt you for:
-- Stack name
-- AWS Region
-- Allowed origins for CORS (keep the localhost default; the live site shares the CPI data's address and needs no entry)
-- Alert email, for a message when a CPI refresh fails (leave empty for none)
-- Confirmation before deployment
-
-**Configuration after deployment:**
-
-1. **Add BLS API Key to AppConfig** (for US CPI data):
-   - Get a free API key from [BLS Developer Portal](https://data.bls.gov/registrationEngine/)
-   - Store the key in AWS AppConfig configuration profile
-
-2. **CPI refresh schedule**:
-   - The template schedules all three Lambda functions for 10:00 AM Eastern each weekday
-   - An alarm per function emails `AlertEmail` when a refresh fails on all three tries
-   - Set the address once with `sam deploy --parameter-overrides AlertEmail=you@example.com`, not in `samconfig.toml`, because this repository is public. Later deploys keep it
-   - To load data right after the first deployment, invoke each function with its payload from `backend/events/`
-
-3. **Note CloudFront Domain**:
-   - After deployment, get the CloudFront distribution domain from stack outputs
-   - Use this domain for the frontend's `VITE_CPI_DOMAIN` environment variable in local development
-
-**Subsequent deployments** (from the repository root):
+**Promote** what dev runs now:
 
 ```bash
-npm run deploy:backend
+gh workflow run promote.yml
 ```
 
-### Frontend Deployment
-
-From the repository root, with AWS credentials and Node 24 or later:
+**Roll back** by promoting an earlier release's commit. GitHub keeps builds for 90 days. Then revert the bad commit on `main`, or the next promotion brings it back.
 
 ```bash
-npm run deploy:frontend
+gh workflow run promote.yml -f sha=<full commit SHA>
 ```
 
-The script (`scripts/deploy-frontend.mts`) reads the bucket and CloudFront domain from the stack outputs, builds the app and uploads it to `/static/` in the bucket. The app is then live at the root of the CloudFront domain. Pass a stack name to publish to another stack: `npm run deploy:frontend -- my-stack`.
+**Deploy dev from a laptop**, when GitHub Actions is down (Node 24 or later, SAM CLI and AWS credentials):
+
+```bash
+npm run deploy:dev
+```
+
+### Deploy roles
+
+Each app stack has its own copy of `infra/deploy-roles.yaml`: the role GitHub assumes, the role CloudFormation runs updates with, and the permissions boundary on every role in the app stack. No workflow can change them. After editing the template or a parameter file, deploy it from a laptop:
+
+```bash
+aws cloudformation deploy --region us-east-1 --stack-name wage-growth-deploy-dev --template-file infra/deploy-roles.yaml --parameter-overrides file://infra/dev.json --capabilities CAPABILITY_NAMED_IAM
+```
+
+- A new kind of AWS resource in `backend/template.yaml` needs its actions in the execution role first. Otherwise the deploy fails, names the missing action and rolls back.
+- `infra/stack-policy.json` stops any deploy from replacing or deleting the bucket, the CloudFront distribution or the AppConfig resources. To change one of those on purpose, update the stack from a laptop with `--stack-policy-during-update-body`.
+
+### Creating a stack
+
+The deploy roles name the app stack's ids, so a new app stack comes first, from a laptop:
+
+1. Build and create it with your own credentials: `npm run build:api`, then `sam deploy --stack-name <name> --s3-prefix <name>` in `backend/`. Pass `--parameter-overrides AlertEmail=you@example.com` for a message when a CPI refresh fails. Never put the address in a file, because this repository is public. Later deploys keep it.
+2. Put its ids in `infra/<env>.json` and deploy its roles, as above.
+3. Protect it: `aws cloudformation set-stack-policy --stack-name <name> --stack-policy-body file://infra/stack-policy.json`.
+4. Store the BLS API key in its AppConfig profile ([AppConfig Configuration](#appconfig-configuration)). Get a free key from the [BLS Developer Portal](https://data.bls.gov/registrationEngine/).
+5. Load the first data by invoking each function with its payload from `backend/events/`. After that, the functions run at 10:00 AM Eastern each weekday.
 
 ## Configuration
 
 ### Frontend Environment Variables
 
-- `VITE_CPI_DOMAIN` - CloudFront domain. The app uses it for CPI data on localhost, and link previews use it
+- `VITE_CPI_DOMAIN` - CloudFront domain. The app uses it for CPI data on localhost, and link previews use it. Release builds hold a placeholder that `scripts/deploy.mts` replaces with the stack's address
 
 ### Backend Environment Variables
 
@@ -409,6 +415,7 @@ Contributions are welcome! Here's how you can help:
 - Update documentation as needed
 - Use conventional commit messages
 - Test locally before submitting PR
+- Branch from `main`, keep the branch short-lived, and open the pull request against `main`. It needs a green `ci-ok` and is squash-merged
 
 ## License
 

@@ -18,9 +18,16 @@ Parameters:
     Description: >
       Email address told when a CPI refresh fails. Leave empty for no emails.
       AWS sends a confirmation link that must be clicked before alerts arrive.
+  PermissionsBoundaryArn:
+    Type: String
+    Default: ""
+    Description: >
+      The most any role in this stack may do (infra/deploy-roles.yaml). scripts/deploy.mts sets it.
+      Empty only while a new stack is first created, before its deploy roles exist.
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasBoundary: !Not [!Equals [!Ref PermissionsBoundaryArn, ""]]
 
 Globals:
   Function:
@@ -28,6 +35,10 @@ Globals:
     MemorySize: 1024
     Runtime: nodejs24.x
     Tracing: Active
+    # The code folder has no package.json on purpose: with one, sam build runs its own npm install,
+    # which ignores the lockfile. esbuild finds the locked packages in the root node_modules.
+    CodeUri: src
+    PermissionsBoundary: !If [HasBoundary, !Ref PermissionsBoundaryArn, !Ref AWS::NoValue]
     Environment:
       Variables:
         POWERTOOLS_SERVICE_NAME: myWageGrowth
@@ -68,6 +79,7 @@ Resources:
             ScheduleExpression: cron(0 10 ? * MON-FRI *)
             ScheduleExpressionTimezone: America/New_York
             Input: '{}' # all series
+            PermissionsBoundary: !If [HasBoundary, !Ref PermissionsBoundaryArn, !Ref AWS::NoValue]
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -80,7 +92,7 @@ Resources:
         Banner:
           - js=const require = (await import('node:module')).createRequire(import.meta.url);const __filename = (await import('node:url')).fileURLToPath(import.meta.url);const __dirname = (await import('node:path')).dirname(__filename);
         EntryPoints:
-          - src/handlers/get-us-cpi-data.ts
+          - handlers/get-us-cpi-data.ts
         External:
           - "@aws-sdk/client-sso"
           - "@aws-sdk/client-sso-oidc"
@@ -119,6 +131,7 @@ Resources:
             ScheduleExpression: cron(0 10 ? * MON-FRI *)
             ScheduleExpressionTimezone: America/New_York
             Input: '{}' # all series
+            PermissionsBoundary: !If [HasBoundary, !Ref PermissionsBoundaryArn, !Ref AWS::NoValue]
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -131,7 +144,7 @@ Resources:
         Banner:
           - js=const require = (await import('node:module')).createRequire(import.meta.url);const __filename = (await import('node:url')).fileURLToPath(import.meta.url);const __dirname = (await import('node:path')).dirname(__filename);
         EntryPoints:
-          - src/handlers/get-canadian-cpi-data.ts
+          - handlers/get-canadian-cpi-data.ts
         External:
           - "@aws-sdk/client-sso"
           - "@aws-sdk/client-sso-oidc"
@@ -169,6 +182,7 @@ Resources:
             ScheduleExpression: cron(0 10 ? * MON-FRI *)
             ScheduleExpressionTimezone: America/New_York
             Input: '{}' # all series
+            PermissionsBoundary: !If [HasBoundary, !Ref PermissionsBoundaryArn, !Ref AWS::NoValue]
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -181,7 +195,7 @@ Resources:
         Banner:
           - js=const require = (await import('node:module')).createRequire(import.meta.url);const __filename = (await import('node:url')).fileURLToPath(import.meta.url);const __dirname = (await import('node:path')).dirname(__filename);
         EntryPoints:
-          - src/handlers/get-uk-cpi-data.ts
+          - handlers/get-uk-cpi-data.ts
         External:
           - "@aws-sdk/client-sso"
           - "@aws-sdk/client-sso-oidc"

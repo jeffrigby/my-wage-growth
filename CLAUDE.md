@@ -76,8 +76,7 @@ npm run local-canadian-cpi-data  # Test Canadian CPI Lambda function locally wit
 npm run local-uk-cpi-data        # Test UK CPI Lambda function locally with SAM
 
 # SAM Commands (run from backend/)
-sam build                 # Build the application
-sam deploy --guided       # Deploy with interactive prompts
+npm run build:api         # Build the application (from the root; puts esbuild on the PATH)
 sam validate --lint       # Validate template syntax
 sam local invoke          # Test Lambda functions locally
 ```
@@ -92,6 +91,20 @@ npm run lint              # Run ESLint
 
 # The development server is typically kept running during development
 ```
+
+## Landing a Change
+
+Trunk-based: `main` is the trunk and always deployable. Never commit to it. README.md, "Deployment", explains the pipeline.
+
+1. Branch from a fresh `origin/main`. One change per branch, merged within a day or two.
+2. Commit without asking, push, and open a pull request against `main`. Then turn on auto-merge: `gh pr merge <number> --auto --squash`. GitHub merges it once `ci-ok` passes and deletes the branch.
+3. The merge deploys to dev (`wage-growth-backend-sandbox`) by itself.
+4. Production (`wage-growth-prod`) changes only when the user says to promote: `gh workflow run promote.yml`. Never promote on your own.
+
+- A red `ci-ok` or a failed dev deploy is fixed or reverted before anything else merges.
+- Hide unfinished work behind a flag or an unlinked route instead of keeping a branch open. The next promotion takes everything on `main`.
+- A new kind of AWS resource in `backend/template.yaml` needs its actions in `infra/deploy-roles.yaml` first. The user approves changes to that file before they are deployed.
+- This repository is public. Keep jobs on GitHub's runners, never a self-hosted one, and keep keys and email addresses out of it.
 
 ## Architecture
 
@@ -392,7 +405,7 @@ The frontend uses a clean, data-journalism inspired design:
 ### Workflow
 - For non-trivial implementation tasks, use **plan mode** to design and get approval before coding
 - Before a major refactor, ask if I would like to commit uncommitted changes first
-- Never auto-commit to git; only commit when explicitly asked
+- Commit and open pull requests without asking ("Landing a Change")
 - Run the app locally to test changes when possible
 
 ### Code Style

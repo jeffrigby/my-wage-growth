@@ -6,7 +6,10 @@ version = 0.1
 stack_name = "wage-growth-backend-sandbox"
 
 [default.build.parameters]
-cached = true
+# Bundle from the source folder with the root node_modules (template.yaml, CodeUri). No cache: it
+# would miss a change to a dependency.
+build_in_source = true
+cached = false
 parallel = true
 
 [default.validate.parameters]
