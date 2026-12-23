@@ -1,4 +1,21 @@
-import type { CPIData, TableSettings } from '../types';
+import type { CPIData, TableSettings, PayFrequency, WageEntry } from '../types';
+import { PAY_FREQUENCIES, DEFAULT_PAY_FREQUENCY } from '../constants';
+import { parseDateOnly } from './dates';
+
+/** True for a year's pay, false for a single paycheck. */
+export const isAnnual = (entry: Pick<WageEntry, 'entryType'>): boolean => entry.entryType !== 'point-in-time';
+
+// Sorting 1,300+ months for every lookup adds up, and CPI data never changes once loaded
+const sortedMonths = new WeakMap<CPIData['months'], string[]>();
+
+const getSortedMonths = ({ months }: CPIData): string[] => {
+  let sorted = sortedMonths.get(months);
+  if (!sorted) {
+    sorted = Object.keys(months).sort();
+    sortedMonths.set(months, sorted);
+  }
+  return sorted;
+};
 
 /**
  * Calculate the annual average CPI for a given year
@@ -29,17 +46,18 @@ export const getAnnualAverageCPI = (year: number, cpiData: CPIData): number | nu
  * For future dates, uses the latest available CPI data
  */
 export const getCPIForDate = (
-  date: Date, 
+  dateOnly: string, // YYYY-MM-DD
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
 ): number | null => {
+  const date = parseDateOnly(dateOnly);
   const year = date.getFullYear();
   const month = date.getMonth() + 1; // JavaScript months are 0-based
   const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
   
   // Get all available months sorted
-  const availableMonths = Object.keys(cpiData.months).sort();
+  const availableMonths = getSortedMonths(cpiData);
   if (availableMonths.length === 0) return null;
   
   const latestMonth = availableMonths[availableMonths.length - 1];
@@ -95,8 +113,8 @@ export const getCPIForDate = (
   
   // If we have both prev and next, interpolate
   if (prevMonth && nextMonth && cpiData.months[prevMonth] && cpiData.months[nextMonth]) {
-    const prevDate = new Date(prevMonth + '-01');
-    const nextDate = new Date(nextMonth + '-01');
+    const prevDate = parseDateOnly(prevMonth);
+    const nextDate = parseDateOnly(nextMonth);
     const targetTime = date.getTime();
     const prevTime = prevDate.getTime();
     const nextTime = nextDate.getTime();
@@ -126,7 +144,7 @@ export const getCPIForDate = (
  * Get the latest available CPI date and value
  */
 export const getLatestCPI = (cpiData: CPIData): { date: string; value: number } | null => {
-  const months = Object.keys(cpiData.months).sort();
+  const months = getSortedMonths(cpiData);
   if (months.length === 0) return null;
   
   const latestMonth = months[months.length - 1];
@@ -137,32 +155,11 @@ export const getLatestCPI = (cpiData: CPIData): { date: string; value: number } 
 };
 
 /**
- * Adjust an amount for inflation from one date to another
- */
-export const adjustForInflation = (
-  amount: number,
-  fromDate: Date,
-  toDate: Date,
-  cpiData: CPIData,
-  isAnnualEntry: boolean = false,
-  calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
-): number | null => {
-  const fromCPI = getCPIForDate(fromDate, cpiData, isAnnualEntry, calculationType);
-  const toCPI = getCPIForDate(toDate, cpiData, false, calculationType); // toDate is never annual
-  
-  if (!fromCPI || !toCPI || fromCPI === 0) {
-    return null;
-  }
-  
-  return amount * (toCPI / fromCPI);
-};
-
-/**
  * Adjust an amount to the latest available CPI date
  */
 export const adjustToLatestCPI = (
   amount: number,
-  fromDate: Date,
+  fromDate: string,
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
@@ -193,8 +190,8 @@ export const calculatePercentageChange = (
 export const formatPercentage = (percentage: number | null): string => {
   if (percentage === null) return '—';
   
-  const sign = percentage >= 0 ? '+' : '';
-  return `${sign}${percentage.toFixed(1)}%`;
+  const sign = percentage >= 0 ? '+' : '−';
+  return `${sign}${Math.abs(percentage).toFixed(1)}%`;
 };
 
 /**
@@ -202,8 +199,8 @@ export const formatPercentage = (percentage: number | null): string => {
  */
 export const getPercentageColorClass = (percentage: number | null): string => {
   if (percentage === null) return 'text-muted';
-  if (percentage > 0) return 'text-green-600 dark:text-green-400';
-  if (percentage < 0) return 'text-red-600 dark:text-red-400';
+  if (percentage > 0) return 'text-positive';
+  if (percentage < 0) return 'text-negative';
   return 'text-muted';
 };
 
@@ -212,8 +209,8 @@ export const getPercentageColorClass = (percentage: number | null): string => {
  * Uses year-over-year CPI change following BLS methodology
  */
 export const calculateInflationRate = (
-  fromDate: Date,
-  toDate: Date,
+  fromDate: string,
+  toDate: string,
   cpiData: CPIData,
   isAnnualEntry: boolean = false,
   calculationType: TableSettings['cpiCalculationType'] = 'annual-average'
@@ -227,3 +224,36 @@ export const calculateInflationRate = (
 
   return ((toCPI - fromCPI) / fromCPI) * 100;
 };
+
+/**
+ * Resolve an entry's pay frequency, applying the migration default when absent.
+ * Single read-side default; see migration decision 6.
+ */
+export function getEntryPayFrequency(entry: Pick<WageEntry, 'payFrequency'>): PayFrequency {
+  return entry.payFrequency ?? DEFAULT_PAY_FREQUENCY;
+}
+
+/**
+ * Periods per year for a pay frequency (defaults when undefined).
+ */
+export function getPeriodsPerYear(payFrequency?: PayFrequency): number {
+  return PAY_FREQUENCIES[payFrequency ?? DEFAULT_PAY_FREQUENCY].periodsPerYear;
+}
+
+/**
+ * Annualize a per-paycheck amount: amount * periodsPerYear.
+ */
+export function annualizeAmount(amount: number, payFrequency?: PayFrequency): number {
+  return amount * getPeriodsPerYear(payFrequency);
+}
+
+/**
+ * Amount used in all comparison metrics: paycheck entries are annualized with
+ * their own frequency; annual entries pass through unchanged. This gate is what
+ * keeps annual math untouched.
+ */
+export function getAnnualizedAmount(
+  entry: Pick<WageEntry, 'amount' | 'entryType' | 'payFrequency'>
+): number {
+  return isAnnual(entry) ? entry.amount : annualizeAmount(entry.amount, entry.payFrequency);
+}

@@ -21,7 +21,7 @@ describe('bls-api', () => {
     it('should contain expected series IDs', () => {
       expect(CpiSeriesId.CPI_U_ALL).toBe('CUUR0000SA0');
       expect(CpiSeriesId.CPI_U_FOOD).toBe('CUUR0000SAF');
-      expect(CpiSeriesId.CPI_U_ENERGY).toBe('CUUR0000SAE');
+      expect(CpiSeriesId.CPI_U_ENERGY).toBe('CUUR0000SA0E');
       expect(CpiSeriesId.CPI_U_HOUSING).toBe('CUUR0000SAH');
     });
   });

@@ -18,7 +18,7 @@ A responsive web application that helps users visualize their wage growth compar
 - **Routing**: React Router v7
 - **State Management**: Redux Toolkit v2.8 with listener middleware
 - **Styling**: Tailwind CSS v4.1 with editorial design system
-- **Icons**: Font Awesome ✅ + custom SVG icons
+- **Icons**: Inline SVG (`components/ui/Icon.tsx`) ✅
 - **UI Primitives**: Radix UI ✅ (tooltips)
 - **Charts**: Recharts 3.1 ✅
 - **Date handling**: date-fns ✅
@@ -293,12 +293,11 @@ App
    - ✅ Formatting utilities with color coding (`formatPercentage`, `getPercentageColorClass`)
    - ✅ Support for both annual and paycheck calculation modes
 
-2. **Chart Component** ⏳ NOT STARTED
-   - ⏳ Line chart with nominal vs real wages
-   - ⏳ Inflation impact shading
-   - ⏳ Responsive with Recharts 3.1
-   - ⏳ Dark mode support matching editorial theme
-   - ⏳ Interactive tooltips
+2. **Answer and Chart** ✅ COMPLETE
+   - ✅ One-sentence answer from the first and last entries (`WageAnswer`, `utils/wageSummary.ts`)
+   - ✅ Pay against the pay needed to keep up with prices, with the gap shaded (`WageChart`)
+   - ✅ Lazy-loaded Recharts, responsive, dark mode, tooltip
+   - ✅ Stacked entries on phones (`WageEntryRow`)
 
 3. **Statistics Panel** ⏳ NOT STARTED
    - ⏳ Best/worst years

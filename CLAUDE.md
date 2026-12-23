@@ -105,7 +105,7 @@ npm run lint              # Run ESLint
 - **Data Sources**:
   - US: Bureau of Labor Statistics API (requires API key)
   - Canada: Statistics Canada Web Data Service
-  - UK: Office for National Statistics (Excel files)
+  - UK: Office for National Statistics (CPIH time series JSON, MM23 dataset)
 
 ### Frontend
 - **React 19 SPA**: Modern web application with TypeScript
@@ -199,7 +199,11 @@ frontend/src/
 - Real logger output preserved for debugging
 - Test environment variables pre-configured
 
-### Frontend Testing (to be implemented)
+### Frontend Testing
+- Unit tests with Vitest: `npm run unit -w frontend` (runs in a US time zone to catch date shifts)
+- Entry dates are plain `YYYY-MM-DD` strings; parse them with `utils/dates.ts`, never `new Date(string)`
+
+To be implemented:
 - Component testing with React Testing Library
 - Redux store testing
 - E2E tests for critical user flows

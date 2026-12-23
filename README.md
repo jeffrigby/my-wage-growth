@@ -27,13 +27,15 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
   - Auto-detection of date formats (YYYY for annual, YYYY-MM-DD for paycheck)
   - Preview and validate before importing
 - **Visual Analysis**:
+  - A one-sentence answer: how much more or less your latest pay buys than your first
+  - Chart of your pay against the pay needed to keep up with prices
   - Expandable row drawers for detailed actions
   - Color-coded growth indicators
   - Today's value column (inflation-adjusted)
   - See at a glance which years you gained or lost purchasing power
 - **Help & Guidance**:
   - Pre-tax income help page with country-specific guidance
-  - W-2 Box 3/5 (US), T4 Box 14 (Canada), P60 (UK)
+  - W-2 Box 5 (US), T4 Box 14 (Canada), P60 (UK)
   - Context-aware tooltips adapting to your settings
 - **Official Data**: Powered by CPI data from:
   - 🇺🇸 U.S. Bureau of Labor Statistics
@@ -44,7 +46,6 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
 - **Accessibility**: Keyboard navigation, ARIA labels, Radix UI components
 
 ### Coming Soon
-- Interactive charts with Recharts
 - Statistics panel (best/worst years, cumulative impact)
 - Share results via URL
 - Export to CSV/PDF
@@ -95,7 +96,7 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
     │   S3   │
     └────┬───┘
          │
-         ├─→ /static/*        (React app files)
+         ├─→ /static/*        (React app, served at /)
          └─→ /cpi/processed/* (CPI JSON data)
               ↑
               │ Lambda writes
@@ -290,7 +291,8 @@ sam deploy --guided
 This will prompt you for:
 - Stack name
 - AWS Region
-- Allowed origins for CORS (your frontend domain)
+- Allowed origins for CORS (keep the localhost default; the live site shares the CPI data's address and needs no entry)
+- Alert email, for a message when a CPI refresh fails (leave empty for none)
 - Confirmation before deployment
 
 **Configuration after deployment:**
@@ -299,54 +301,37 @@ This will prompt you for:
    - Get a free API key from [BLS Developer Portal](https://data.bls.gov/registrationEngine/)
    - Store the key in AWS AppConfig configuration profile
 
-2. **Schedule Lambda Functions**:
-   - Set up EventBridge rules to run Lambda functions periodically (e.g., daily or weekly)
-   - This keeps CPI data up to date
+2. **CPI refresh schedule**:
+   - The template schedules all three Lambda functions for 10:00 AM Eastern each weekday
+   - An alarm per function emails `AlertEmail` when a refresh fails on all three tries
+   - Set the address once with `sam deploy --parameter-overrides AlertEmail=you@example.com`, not in `samconfig.toml`, because this repository is public. Later deploys keep it
+   - To load data right after the first deployment, invoke each function with its payload from `backend/events/`
 
 3. **Note CloudFront Domain**:
    - After deployment, get the CloudFront distribution domain from stack outputs
-   - Use this domain for the frontend's `VITE_CPI_DOMAIN` environment variable
+   - Use this domain for the frontend's `VITE_CPI_DOMAIN` environment variable in local development
 
-**Subsequent deployments:**
+**Subsequent deployments** (from the repository root):
 
 ```bash
-sam build && sam deploy
+npm run deploy:backend
 ```
 
 ### Frontend Deployment
 
-**Build for production:**
+From the repository root, with AWS credentials and Node 24 or later:
 
 ```bash
-cd frontend
-npm run build
+npm run deploy:frontend
 ```
 
-**Deploy to S3 + CloudFront:**
-
-```bash
-# Upload build files to S3
-aws s3 sync dist/ s3://your-bucket-name/static/ --delete
-
-# Invalidate CloudFront cache
-aws cloudfront create-invalidation \
-  --distribution-id YOUR_DISTRIBUTION_ID \
-  --paths "/static/*"
-```
-
-**Environment Variables:**
-
-Create `.env.production`:
-
-```env
-VITE_CPI_DOMAIN=your-cloudfront-domain.cloudfront.net
-```
+The script (`scripts/deploy-frontend.mts`) reads the bucket and CloudFront domain from the stack outputs, builds the app and uploads it to `/static/` in the bucket. The app is then live at the root of the CloudFront domain. Pass a stack name to publish to another stack: `npm run deploy:frontend -- my-stack`.
 
 ## Configuration
 
 ### Frontend Environment Variables
 
-- `VITE_CPI_DOMAIN` - CloudFront domain for fetching CPI data
+- `VITE_CPI_DOMAIN` - CloudFront domain. The app uses it for CPI data on localhost, and link previews use it
 
 ### Backend Environment Variables
 
@@ -376,7 +361,7 @@ This application uses official government CPI data:
 
 - **United States**: [Bureau of Labor Statistics](https://www.bls.gov/cpi/) - CPI for All Urban Consumers (CPI-U)
 - **Canada**: [Statistics Canada](https://www.statcan.gc.ca/) - Consumer Price Index (CPI)
-- **United Kingdom**: [Office for National Statistics](https://www.ons.gov.uk/) - Consumer Prices Index (CPI)
+- **United Kingdom**: [Office for National Statistics](https://www.ons.gov.uk/) - Consumer Prices Index including owner occupiers' housing costs (CPIH)
 
 Data is fetched and updated automatically by scheduled Lambda functions and cached for fast access.
 

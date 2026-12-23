@@ -1,6 +1,6 @@
 // Application constants and configuration
 
-import type { CountryMetadata } from '../types';
+import type { CountryMetadata, PayFrequency } from '../types';
 
 // Country metadata with icons and settings
 export const COUNTRIES: Record<string, CountryMetadata> = {
@@ -29,76 +29,47 @@ export const COUNTRIES: Record<string, CountryMetadata> = {
     currencySymbol: '£',
     flag: '🇬🇧',
     cpiSource: 'Office for National Statistics',
-    cpiDescription: 'Consumer Prices Index (CPI)'
+    cpiDescription: "Consumer Prices Index including owner occupiers' housing costs (CPIH)"
   }
 } as const;
 
 // Theme options
 export const THEME_OPTIONS = [
-  { value: 'light', label: 'Light', icon: 'fa-sun' },
-  { value: 'dark', label: 'Dark', icon: 'fa-moon' },
-  { value: 'system', label: 'System', icon: 'fa-desktop' }
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' }
 ] as const;
 
-// Entry mode options
-export const ENTRY_MODE_OPTIONS = [
-  {
-    value: 'annual',
-    label: 'Annual Wages',
-    description: 'Enter total yearly earnings (W-2, tax returns)',
-    icon: 'fa-calendar-alt'
-  },
-  {
-    value: 'paycheck',
-    label: 'Paycheck Amounts',
-    description: 'Enter individual paycheck amounts with specific dates',
-    icon: 'fa-money-check'
-  }
-] as const;
+// Pay frequency (paycheck mode only): periods-per-year used to annualize amounts
+export const DEFAULT_PAY_FREQUENCY: PayFrequency = 'bi-weekly';
+
+export const PAY_FREQUENCIES: Record<PayFrequency, { label: string; periodsPerYear: number }> = {
+  weekly: { label: 'Weekly', periodsPerYear: 52 },
+  'bi-weekly': { label: 'Bi-weekly', periodsPerYear: 26 },
+  'semi-monthly': { label: 'Semi-monthly', periodsPerYear: 24 },
+  monthly: { label: 'Monthly', periodsPerYear: 12 }
+};
+
+export const PAY_FREQUENCY_OPTIONS: ReadonlyArray<{
+  value: PayFrequency;
+  label: string;
+  periodsPerYear: number;
+}> = [
+  { value: 'weekly', label: 'Weekly', periodsPerYear: 52 },
+  { value: 'bi-weekly', label: 'Bi-weekly', periodsPerYear: 26 },
+  { value: 'semi-monthly', label: 'Semi-monthly', periodsPerYear: 24 },
+  { value: 'monthly', label: 'Monthly', periodsPerYear: 12 }
+];
 
 // Date format constants
 export const DATE_FORMATS = {
   DISPLAY: 'MMM dd, yyyy',
   DISPLAY_YEAR_ONLY: 'yyyy',
   DISPLAY_MONTH_YEAR: 'MMM yyyy',
+  DISPLAY_LONG_MONTH: 'MMMM yyyy',
   ISO: 'yyyy-MM-dd',
   API_MONTH: 'yyyy-MM',
   CHART_LABEL: 'MMM yy'
-} as const;
-
-// Chart configuration
-export const CHART_CONFIG = {
-  COLORS: {
-    NOMINAL_WAGE: '#00FF85',   // Neon green
-    REAL_WAGE: '#1E90FF',      // Electric blue
-    INFLATION_FILL: '#FF0099', // Vivid pink for inflation
-    GRID: '#e5e7eb',           // Light gray for light mode
-    GRID_DARK: '#333333'       // Dark gray for dark mode
-  },
-  ANIMATION_DURATION: 750,
-  TOOLTIP_ANIMATION_DURATION: 150
-} as const;
-
-// Currency formatting options
-export const CURRENCY_FORMAT_OPTIONS: Record<string, Intl.NumberFormatOptions> = {
-  USD: {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  },
-  CAD: {
-    style: 'currency',
-    currency: 'CAD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  },
-  GBP: {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }
 } as const;
 
 // Validation constants
@@ -118,9 +89,12 @@ export const STORAGE_KEYS = {
   USER_PREFERENCES: 'user-preferences'
 } as const;
 
+// The live site serves the CPI data from its own address. Only a local copy asks CloudFront by name.
+const CPI_ORIGIN = globalThis.location?.hostname === 'localhost' ? `https://${import.meta.env.VITE_CPI_DOMAIN}` : '';
+
 // API configuration
 export const API_CONFIG = {
-  CPI_BASE_URL: `https://${import.meta.env.VITE_CPI_DOMAIN}/cpi/processed`,
+  CPI_BASE_URL: `${CPI_ORIGIN}/cpi/processed`,
   CACHE_DURATION: 3600000, // 1 hour in milliseconds
   REQUEST_TIMEOUT: 30000,   // 30 seconds
   RETRY_ATTEMPTS: 3,
@@ -135,52 +109,13 @@ export const CPI_SERIES_MAPPING: Record<string, string> = {
   UK: 'CPI_UK_ALL'
 } as const;
 
-// Animation variants for Framer Motion
-export const ANIMATION_VARIANTS = {
-  FADE_IN: {
-    initial: { opacity: 0 },
-    animate: { opacity: 1 },
-    exit: { opacity: 0 }
-  },
-  SLIDE_UP: {
-    initial: { opacity: 0, y: 20 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: -20 }
-  },
-  SLIDE_DOWN: {
-    initial: { opacity: 0, y: -20 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: 20 }
-  },
-  SCALE_IN: {
-    initial: { opacity: 0, scale: 0.95 },
-    animate: { opacity: 1, scale: 1 },
-    exit: { opacity: 0, scale: 0.95 }
-  },
-  STAGGER_CHILDREN: {
-    animate: {
-      transition: {
-        staggerChildren: 0.1
-      }
-    }
-  }
-} as const;
-
-// Breakpoint values (should match Tailwind config)
-export const BREAKPOINTS = {
-  SM: 640,
-  MD: 768,
-  LG: 1024,
-  XL: 1280,
-  '2XL': 1536
-} as const;
-
 // Error messages
 export const ERROR_MESSAGES = {
   NETWORK_ERROR: 'Unable to connect to the server. Please check your internet connection.',
   CPI_FETCH_ERROR: 'Failed to load inflation data. Please try again.',
   INVALID_DATE: 'Please enter a valid date.',
   INVALID_AMOUNT: 'Please enter a valid wage amount.',
+  INVALID_FREQUENCY: 'Frequency must be weekly, bi-weekly, semi-monthly, or monthly',
   AMOUNT_TOO_LOW: `Wage amount must be at least $${VALIDATION.MIN_WAGE_AMOUNT}.`,
   AMOUNT_TOO_HIGH: `Wage amount cannot exceed $${VALIDATION.MAX_WAGE_AMOUNT.toLocaleString()}.`,
   DATE_TOO_EARLY: `Date must be ${VALIDATION.MIN_YEAR} or later.`,
@@ -193,12 +128,11 @@ export const ERROR_MESSAGES = {
 
 // Success messages
 export const SUCCESS_MESSAGES = {
-  ENTRY_ADDED: 'Wage entry added successfully.',
-  ENTRY_UPDATED: 'Wage entry updated successfully.',
-  ENTRY_DELETED: 'Wage entry deleted successfully.',
-  ALL_ENTRIES_CLEARED: 'All wage entries have been cleared.',
+  ENTRY_ADDED: 'Entry added',
+  ENTRY_UPDATED: 'Entry saved',
+  ENTRY_DELETED: 'Entry deleted',
+  ALL_ENTRIES_CLEARED: 'All entries cleared',
   DATA_SHARED: 'Share link copied to clipboard.',
-  SAMPLE_DATA_LOADED: 'Sample data loaded. You can now see how the calculator works!',
   THEME_CHANGED: 'Theme updated successfully.',
   CSV_IMPORTED: 'Wage entries imported successfully.'
 } as const;
@@ -206,34 +140,24 @@ export const SUCCESS_MESSAGES = {
 // Sample wage data for different countries
 export const SAMPLE_DATA = {
   US: [
-    { date: new Date(2020, 0, 1), amount: 55000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 58000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 62000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 67000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 72000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 55000 },
+    { date: '2021-01-01', amount: 58000 },
+    { date: '2022-01-01', amount: 62000 },
+    { date: '2023-01-01', amount: 67000 },
+    { date: '2024-01-01', amount: 72000 }
   ],
   CA: [
-    { date: new Date(2020, 0, 1), amount: 65000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 68000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 72000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 77000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 82000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 65000 },
+    { date: '2021-01-01', amount: 68000 },
+    { date: '2022-01-01', amount: 72000 },
+    { date: '2023-01-01', amount: 77000 },
+    { date: '2024-01-01', amount: 82000 }
   ],
   UK: [
-    { date: new Date(2020, 0, 1), amount: 35000, label: '2020 Salary' },
-    { date: new Date(2021, 0, 1), amount: 37000, label: '2021 Salary' },
-    { date: new Date(2022, 0, 1), amount: 40000, label: '2022 Salary' },
-    { date: new Date(2023, 0, 1), amount: 43000, label: '2023 Salary' },
-    { date: new Date(2024, 0, 1), amount: 46000, label: '2024 Salary' }
+    { date: '2020-01-01', amount: 35000 },
+    { date: '2021-01-01', amount: 37000 },
+    { date: '2022-01-01', amount: 40000 },
+    { date: '2023-01-01', amount: 43000 },
+    { date: '2024-01-01', amount: 46000 }
   ]
-} as const;
-
-// Feature flags for development
-export const FEATURE_FLAGS = {
-  ENABLE_ADVANCED_CHARTS: false,
-  ENABLE_CSV_IMPORT: true,
-  ENABLE_CSV_EXPORT: false,
-  ENABLE_PDF_REPORTS: false,
-  ENABLE_MULTIPLE_CURRENCIES: false,
-  ENABLE_BETA_FEATURES: false
 } as const;

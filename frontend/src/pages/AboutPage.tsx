@@ -1,234 +1,60 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Link } from 'react-router';
-import { ANIMATION_VARIANTS, COUNTRIES } from '../constants';
+import { COUNTRIES } from '../constants';
 
-export const AboutPage: React.FC = () => {
-  return (
-    <motion.div
-      className="max-w-4xl mx-auto space-y-8"
-      initial={ANIMATION_VARIANTS.FADE_IN.initial}
-      animate={ANIMATION_VARIANTS.FADE_IN.animate}
-      exit={ANIMATION_VARIANTS.FADE_IN.exit}
-    >
-      {/* Header */}
-      <motion.section
-        className="text-center space-y-4"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6 }}
-      >
-        <h1 className="text-4xl md:text-5xl font-bold text-gradient">
-          Understanding Real Wage Growth
-        </h1>
-        <p className="text-xl text-secondary max-w-2xl mx-auto">
-          Learn how inflation affects your purchasing power and why tracking real wages matters for your financial future.
-        </p>
-      </motion.section>
+export const AboutPage: React.FC = () => (
+  <article className="prose-page">
+    <title>About | Real Wage Growth</title>
+    <h1>A raise only counts if it beats prices</h1>
+    <p className="mt-4">
+      Your pay can go up every year and still buy less. This calculator compares what you earned with what
+      you would have needed to earn to keep up with inflation, and shows you the difference.
+    </p>
 
-      {/* What is Real Wage Growth */}
-      <motion.section
-        className="glass-card p-8"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6, delay: 0.1 }}
-      >
-        <h2 className="text-3xl font-bold mb-6 flex items-center space-x-3">
-          <i className="fas fa-chart-line text-primary"></i>
-          <span>What is Real Wage Growth?</span>
-        </h2>
-        
-        <div className="space-y-6">
-          <p className="text-lg text-secondary leading-relaxed">
-            Real wage growth measures how your purchasing power changes over time by adjusting your nominal wages for inflation. 
-            It answers the crucial question: "Can I buy more or less with my paycheck today compared to the past?"
-          </p>
-          
-          <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-surface rounded-lg p-6">
-              <h3 className="text-xl font-semibold mb-3 text-accent">
-                <i className="fas fa-dollar-sign mr-2"></i>
-                Nominal Wages
-              </h3>
-              <p className="text-secondary">
-                The actual dollar amount you earn. A $50,000 salary in 2020 vs $55,000 in 2024 shows 10% nominal growth.
-              </p>
-            </div>
-            
-            <div className="bg-surface rounded-lg p-6">
-              <h3 className="text-xl font-semibold mb-3 text-primary">
-                <i className="fas fa-shopping-cart mr-2"></i>
-                Real Wages
-              </h3>
-              <p className="text-secondary">
-                Your purchasing power adjusted for inflation. If inflation was 15% over that period, your real wages actually decreased by 5%.
-              </p>
-            </div>
-          </div>
-        </div>
-      </motion.section>
+    <h2>An example</h2>
+    <p>
+      Say you earned $50,000 in 2020 and $55,000 in 2024. That is a 10% raise. Prices in the US rose about 21% over
+      the same years, so you needed $60,607 to buy the same things. Your $55,000 bought about 9% less than your
+      $50,000 did.
+    </p>
 
-      {/* How CPI Works */}
-      <motion.section
-        className="glass-card p-8"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6, delay: 0.2 }}
-      >
-        <h2 className="text-3xl font-bold mb-6 flex items-center space-x-3">
-          <i className="fas fa-calculator text-accent"></i>
-          <span>How We Calculate It</span>
-        </h2>
-        
-        <div className="space-y-6">
-          <p className="text-lg text-secondary leading-relaxed">
-            We use the Consumer Price Index (CPI) from official government sources to measure inflation and adjust your wages accordingly.
-          </p>
-          
-          <div className="bg-surface rounded-lg p-6">
-            <h3 className="text-xl font-semibold mb-4">The Formula</h3>
-            <div className="bg-background rounded-lg p-4 font-mono text-sm">
-              <div className="text-center">
-                <div className="text-lg mb-2">Real Wage = Nominal Wage × (Current CPI ÷ Past CPI)</div>
-                <div className="text-muted text-xs">
-                  Example: $50,000 × (310.3 ÷ 258.8) = $59,940 in today's dollars
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div className="grid md:grid-cols-3 gap-4">
-            {Object.values(COUNTRIES).map((country) => (
-              <div key={country.code} className="bg-surface rounded-lg p-4 text-center">
-                <i className={`fas ${country.flag} text-2xl mb-2 text-primary`}></i>
-                <h4 className="font-semibold">{country.name}</h4>
-                <p className="text-sm text-muted">{country.cpiSource}</p>
-                <p className="text-xs text-muted mt-1">{country.cpiDescription}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </motion.section>
+    <h2>How it works</h2>
+    <p>
+      Every month, each country’s statistics office publishes a consumer price index (CPI), which tracks the
+      average price of what households buy. Dividing one period’s index by another’s shows how much prices moved:
+    </p>
+    <p className="my-5 rounded-md bg-subtle px-5 py-4 text-ink tabular-nums">
+      $50,000 × (313.7 in 2024 ÷ 258.8 in 2020) = $60,607
+    </p>
+    <p>
+      Yearly entries use the average index for that year, or December’s if you change the setting. Paychecks use the
+      index for their own month, and are converted to yearly pay so different pay schedules compare fairly.
+    </p>
 
-      {/* Why It Matters */}
-      <motion.section
-        className="glass-card p-8"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6, delay: 0.3 }}
-      >
-        <h2 className="text-3xl font-bold mb-6 flex items-center space-x-3">
-          <i className="fas fa-lightbulb text-warning"></i>
-          <span>Why This Matters</span>
-        </h2>
-        
-        <div className="grid md:grid-cols-2 gap-8">
-          <div className="space-y-4">
-            <h3 className="text-xl font-semibold text-accent">For Your Career</h3>
-            <ul className="space-y-2 text-secondary">
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-accent mt-1"></i>
-                <span>Negotiate raises that beat inflation</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-accent mt-1"></i>
-                <span>Evaluate job offers in real terms</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-accent mt-1"></i>
-                <span>Track career progression accurately</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-accent mt-1"></i>
-                <span>Plan career moves strategically</span>
-              </li>
-            </ul>
-          </div>
-          
-          <div className="space-y-4">
-            <h3 className="text-xl font-semibold text-primary">For Your Finances</h3>
-            <ul className="space-y-2 text-secondary">
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-primary mt-1"></i>
-                <span>Set realistic savings goals</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-primary mt-1"></i>
-                <span>Plan for retirement needs</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-primary mt-1"></i>
-                <span>Understand investment requirements</span>
-              </li>
-              <li className="flex items-start space-x-2">
-                <i className="fas fa-check text-primary mt-1"></i>
-                <span>Make informed spending decisions</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </motion.section>
+    <h2>Where the prices come from</h2>
+    <dl>
+      {Object.values(COUNTRIES).map(({ code, name, cpiSource, cpiDescription }) => (
+        <React.Fragment key={code}>
+          <dt>{name}</dt>
+          <dd>{cpiSource}. {cpiDescription}.</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+    <p>The data is checked every weekday. New figures usually come out once a month.</p>
 
-      {/* Important Notes */}
-      <motion.section
-        className="glass-card p-8 border-l-4 border-warning"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6, delay: 0.4 }}
-      >
-        <h2 className="text-2xl font-bold mb-4 flex items-center space-x-3">
-          <i className="fas fa-exclamation-triangle text-warning"></i>
-          <span>Important Notes</span>
-        </h2>
-        
-        <div className="space-y-4 text-secondary">
-          <div className="flex items-start space-x-3">
-            <i className="fas fa-info-circle text-info mt-1"></i>
-            <div>
-              <h4 className="font-semibold">Use Pre-Tax Wages</h4>
-              <p>Always enter your gross (pre-tax) wages for accurate comparisons, as tax rates change over time.</p>
-            </div>
-          </div>
-          
-          <div className="flex items-start space-x-3">
-            <i className="fas fa-calendar-alt text-accent mt-1"></i>
-            <div>
-              <h4 className="font-semibold">Consistent Time Periods</h4>
-              <p>Compare similar time periods (annual to annual, monthly to monthly) for meaningful results.</p>
-            </div>
-          </div>
-          
-          <div className="flex items-start space-x-3">
-            <i className="fas fa-chart-bar text-primary mt-1"></i>
-            <div>
-              <h4 className="font-semibold">Educational Tool</h4>
-              <p>This calculator provides estimates for educational purposes. Consult financial professionals for investment decisions.</p>
-            </div>
-          </div>
-        </div>
-      </motion.section>
+    <h2>What to keep in mind</h2>
+    <dl>
+      <dt>Enter pay before tax</dt>
+      <dd>
+        Tax rules change over time, which would blur the comparison.{' '}
+        <Link to="/help/pre-tax" className="link">Where to find your pre-tax pay</Link>
+      </dd>
+      <dt>Your own inflation may differ</dt>
+      <dd>The index covers an average household. If your rent rose faster than most, your real change is worse than shown.</dd>
+      <dt>Your entries stay with you</dt>
+      <dd>They are saved in this browser only. Clearing your browser data deletes them.</dd>
+    </dl>
 
-      {/* CTA */}
-      <motion.section
-        className="text-center"
-        initial={ANIMATION_VARIANTS.SLIDE_UP.initial}
-        animate={ANIMATION_VARIANTS.SLIDE_UP.animate}
-        transition={{ duration: 0.6, delay: 0.5 }}
-      >
-        <div className="glass-card p-8">
-          <h2 className="text-2xl font-bold mb-4">Ready to Analyze Your Wage Growth?</h2>
-          <p className="text-secondary mb-6 max-w-md mx-auto">
-            Start tracking your real wage growth today and make more informed career and financial decisions.
-          </p>
-          <Link 
-            to="/"
-            className="btn-primary px-8 py-3 rounded-lg inline-flex items-center space-x-2"
-          >
-            <i className="fas fa-calculator"></i>
-            <span>Start Calculating</span>
-          </Link>
-        </div>
-      </motion.section>
-    </motion.div>
-  );
-};
+    <Link to="/" className="btn-primary mt-4">Check your pay</Link>
+  </article>
+);

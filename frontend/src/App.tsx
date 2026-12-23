@@ -7,7 +7,7 @@ import { CPIDataProvider } from './components/providers/CPIDataProvider';
 import { MainLayout } from './components/layout/MainLayout';
 import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
-import { SharedResultsPage } from './pages/SharedResultsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { PreTaxHelpPage } from './pages/PreTaxHelpPage';
 
 function App() {
@@ -20,8 +20,8 @@ function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/about" element={<AboutPage />} />
-                <Route path="/shared/:encodedData" element={<SharedResultsPage />} />
                 <Route path="/help/pre-tax" element={<PreTaxHelpPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </MainLayout>
           </Router>
@@ -33,18 +33,17 @@ function App() {
                 background: 'var(--surface)',
                 color: 'var(--text-primary)',
                 border: '1px solid var(--border)',
-                borderRadius: '0.5rem',
-                backdropFilter: 'blur(10px)',
+                borderRadius: '6px',
               },
               success: {
                 iconTheme: {
-                  primary: 'var(--accent)',
+                  primary: 'var(--positive)',
                   secondary: 'var(--surface)',
                 },
               },
               error: {
                 iconTheme: {
-                  primary: '#ef4444',
+                  primary: 'var(--error)',
                   secondary: 'var(--surface)',
                 },
               },

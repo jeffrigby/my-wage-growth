@@ -1,16 +1,9 @@
 import React from 'react';
 
-export const Footer: React.FC = () => {
-  return (
-    <footer className="border-t border-[var(--border)] mt-auto">
-      <div className="max-w-4xl mx-auto px-6 py-6">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-[var(--text-muted)]">
-          <p>
-            Data from official government sources. For educational purposes only.
-          </p>
-          <p>&copy; {new Date().getFullYear()} Real Wage Growth</p>
-        </div>
-      </div>
-    </footer>
-  );
-};
+export const Footer: React.FC = () => (
+  <footer className="mt-10 border-t border-border">
+    <p className="mx-auto max-w-4xl px-4 py-6 text-sm text-muted sm:px-6">
+      Your pay stays in this browser. Prices come from official statistics. The results are estimates, not financial advice.
+    </p>
+  </footer>
+);

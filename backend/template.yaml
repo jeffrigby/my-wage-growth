@@ -8,16 +8,24 @@ Description: >
 Parameters:
   AllowedOrigins:
     Type: String
-    Default: "*"
+    Default: "http://localhost:5173,http://localhost:4173"
     Description: >
-      Comma-separated list of allowed origins for CORS (e.g., "https://example.com,https://www.example.com").
-      Use "*" to allow all origins (not recommended for production).
-      For local development, you might use "http://localhost:5173,http://localhost:3000"
+      Comma-separated list of other sites allowed to read the CPI data (CORS).
+      Only local development needs this: the live site shares its address with the data.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: >
+      Email address told when a CPI refresh fails. Leave empty for no emails.
+      AWS sends a confirmation link that must be clicked before alerts arrive.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Globals:
   Function:
     Timeout: 60
-    MemorySize: 512
+    MemorySize: 1024
     Runtime: nodejs24.x
     Tracing: Active
     Environment:
@@ -51,6 +59,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-us-cpi-refresh
+            Description: Refresh US CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -79,7 +96,6 @@ Resources:
       Description: Get Canadian CPI Data Lambda Function
       Handler: get-canadian-cpi-data.handler
       Timeout: 120 # Increased timeout for downloading large CSV file
-      MemorySize: 1024 # Increased memory for processing CSV data
       Policies:
         - VPCAccessPolicy: {}
         - S3CrudPolicy:
@@ -94,6 +110,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-canadian-cpi-refresh
+            Description: Refresh Canadian CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -135,6 +160,15 @@ Resources:
               Action:
                 - cloudfront:CreateInvalidation
               Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
+      Events:
+        WeekdayRefresh:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${AWS::StackName}-uk-cpi-refresh
+            Description: Refresh UK CPI data each weekday, after the agencies' morning releases
+            ScheduleExpression: cron(0 10 ? * MON-FRI *)
+            ScheduleExpressionTimezone: America/New_York
+            Input: '{}' # all series
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -213,7 +247,9 @@ Resources:
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub arn:aws:s3:::${WageGrowthBucket}/*
+            Resource: # Raw API responses stay private
+              - !Sub arn:aws:s3:::${WageGrowthBucket}/static/*
+              - !Sub arn:aws:s3:::${WageGrowthBucket}/cpi/processed/*
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}
@@ -272,6 +308,23 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # App routes such as /about have no file in S3, so serve the app for any path without an
+  # extension. Missing files still return an error, which a custom error page would hide.
+  AppRoutesFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub ${AWS::StackName}-app-routes
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve index.html for app routes
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (!request.uri.split('/').pop().includes('.')) request.uri = '/index.html';
+          return request;
+        }
+
   CloudFrontDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -288,8 +341,17 @@ Resources:
             S3OriginConfig:
               OriginAccessIdentity: ""
             OriginAccessControlId: !Ref CloudFrontOriginAccessControl
+          - Id: FrontendOrigin
+            DomainName: !GetAtt WageGrowthBucket.RegionalDomainName
+            OriginPath: /static # Only this folder is served at the site root
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+            OriginAccessControlId: !Ref CloudFrontOriginAccessControl
         DefaultCacheBehavior:
-          TargetOriginId: S3Origin
+          TargetOriginId: FrontendOrigin
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt AppRoutesFunction.FunctionMetadata.FunctionARN
           ViewerProtocolPolicy: redirect-to-https
           AllowedMethods:
             - GET
@@ -303,20 +365,6 @@ Resources:
           OriginRequestPolicyId: 88a5eaf4-2fd4-4709-b370-b4c650ea3fcf  # Managed-CORS-S3Origin
           ResponseHeadersPolicyId: !Ref CloudFrontResponseHeadersPolicy
         CacheBehaviors:
-          - PathPattern: "/static/*"
-            TargetOriginId: S3Origin
-            ViewerProtocolPolicy: redirect-to-https
-            AllowedMethods:
-              - GET
-              - HEAD
-              - OPTIONS
-            CachedMethods:
-              - GET
-              - HEAD
-            Compress: true
-            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6  # Managed-CachingOptimized
-            OriginRequestPolicyId: 88a5eaf4-2fd4-4709-b370-b4c650ea3fcf  # Managed-CORS-S3Origin
-            ResponseHeadersPolicyId: !Ref CloudFrontResponseHeadersPolicy
           - PathPattern: "/cpi/*"
             TargetOriginId: S3Origin
             ViewerProtocolPolicy: redirect-to-https
@@ -332,15 +380,78 @@ Resources:
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6  # Managed-CachingOptimized
             OriginRequestPolicyId: 88a5eaf4-2fd4-4709-b370-b4c650ea3fcf  # Managed-CORS-S3Origin
             ResponseHeadersPolicyId: !Ref CloudFrontResponseHeadersPolicy
-        CustomErrorResponses:
-          - ErrorCode: 404
-            ResponseCode: 200
-            ResponsePagePath: /static/index.html
-            ErrorCachingMinTTL: 300
-          - ErrorCode: 403
-            ResponseCode: 200
-            ResponsePagePath: /static/index.html
-            ErrorCachingMinTTL: 300
+
+  # Alerts: Lambda retries a failed scheduled run twice, so three errors mean the refresh failed
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${AWS::StackName}-alerts
+      DisplayName: Real Wage Growth alerts
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  USRefreshAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-us-cpi-refresh-failed
+      AlarmDescription: The US CPI refresh failed on all three tries. The site keeps showing the last good data.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GetUSCPIDataFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+
+  CanadianRefreshAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-canadian-cpi-refresh-failed
+      AlarmDescription: The Canadian CPI refresh failed on all three tries. The site keeps showing the last good data.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GetCanadianCPIDataFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+
+  UKRefreshAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-uk-cpi-refresh-failed
+      AlarmDescription: The UK CPI refresh failed on all three tries. The site keeps showing the last good data.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GetUKCPIDataFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
 
   # AppConfig
   AppConfigApplication:

@@ -3,6 +3,7 @@
 export type Country = 'US' | 'CA' | 'UK';
 export type Currency = 'USD' | 'CAD' | 'GBP';
 export type EntryMode = 'annual' | 'paycheck';
+export type PayFrequency = 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly';
 export type Theme = 'light' | 'dark' | 'system';
 
 // CPI Data structure from backend
@@ -30,17 +31,18 @@ export interface CPIDataState {
     ca: CPIDateRange | null;
     uk: CPIDateRange | null;
   };
-  loading: boolean;
+  loading: Record<Country, boolean>;
   error: string | null;
-  lastFetch: string | null;
+  errorCountry: Country | null; // Whose load failed
 }
 
 // Individual wage entry (stored in Redux with serializable dates)
 export interface WageEntry {
   id: string;
-  date: string; // ISO date string for Redux serialization
+  date: string; // Calendar day, YYYY-MM-DD
   amount: number;
   entryType: 'point-in-time' | 'annual-simple' | 'annual-averaged';
+  payFrequency?: PayFrequency; // Meaningful only for entryType 'point-in-time'; annual entries ignore it
   label?: string;
   createdAt: string; // ISO date string for Redux serialization
 }
@@ -115,6 +117,7 @@ export interface SharedData {
     date: string; // ISO format
     amount: number;
     label?: string;
+    payFrequency?: PayFrequency;
   }>;
 }
 
@@ -123,16 +126,6 @@ export interface ValidationErrors {
   date?: string;
   amount?: string;
   general?: string;
-}
-
-// Chart data point
-export interface ChartDataPoint {
-  date: string;
-  year: number;
-  nominalWage: number;
-  realWage: number;
-  cpi: number;
-  label?: string;
 }
 
 // Country metadata
@@ -148,25 +141,26 @@ export interface CountryMetadata {
 
 // Sample data entry
 export interface SampleEntry {
-  date: Date;
+  date: string; // YYYY-MM-DD
   amount: number;
-  label: string;
 }
 
 // Redux action payload types
 export interface AddWageEntryPayload {
-  date: Date;
+  date: string; // YYYY-MM-DD
   amount: number;
   label?: string;
+  payFrequency?: PayFrequency;
 }
 
 export interface UpdateWageEntryPayload {
   id: string;
   updates: {
-    date?: Date; // Accept Date object, will be converted to string in reducer
+    date?: string; // YYYY-MM-DD
     amount?: number;
     entryType?: WageEntry['entryType'];
     label?: string;
+    payFrequency?: PayFrequency;
   };
 }
 
@@ -177,10 +171,11 @@ export interface SetCountryPayload {
 
 // Payload for importing wage entries (id and createdAt are auto-generated)
 export interface ImportWageEntryPayload {
-  date: string; // ISO date string
+  date: string; // YYYY-MM-DD
   amount: number;
   entryType: WageEntry['entryType'];
   label?: string;
+  payFrequency?: PayFrequency;
 }
 
 // API response types

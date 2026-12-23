@@ -3,7 +3,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { cpiSlice } from './slices/cpiSlice';
 import { wageEntriesSlice } from './slices/wageEntriesSlice';
 import { uiSlice } from './slices/uiSlice';
-import { STORAGE_KEYS } from '../constants';
+import { STORAGE_KEYS, DEFAULT_PAY_FREQUENCY } from '../constants';
+import { normalizeStoredDate } from '../utils/dates';
 
 // Load initial state from localStorage
 const loadState = () => {
@@ -19,7 +20,20 @@ const loadState = () => {
         cpiCalculationType: 'annual-average'
       };
     }
-    
+
+    // Migrations: dates saved as ISO timestamps become YYYY-MM-DD, and paycheck
+    // entries saved without a payFrequency get the default
+    if (parsedState.wageEntries && Array.isArray(parsedState.wageEntries.entries)) {
+      for (const entry of parsedState.wageEntries.entries) {
+        if (typeof entry?.date === 'string') {
+          entry.date = normalizeStoredDate(entry.date);
+        }
+        if (entry && entry.entryType === 'point-in-time' && entry.payFrequency == null) {
+          entry.payFrequency = DEFAULT_PAY_FREQUENCY;
+        }
+      }
+    }
+
     return parsedState;
   } catch (err) {
     console.warn('Failed to load state from localStorage:', err);
