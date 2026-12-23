@@ -2,6 +2,7 @@
  * CSV Parser utility for wage entry bulk import
  */
 
+import Papa from 'papaparse';
 import { VALIDATION, ERROR_MESSAGES, DEFAULT_PAY_FREQUENCY } from '../constants';
 import type { EntryMode, ImportWageEntryPayload, PayFrequency } from '../types';
 import { toDateOnly } from './dates';
@@ -132,35 +133,24 @@ function detectDelimiter(content: string): string {
 }
 
 /**
- * Parse a CSV line handling quoted fields
+ * Read CSV text into rows of trimmed values, leaving out blank lines
  */
-function parseCSVLine(line: string, delimiter: string): string[] {
-  const result: string[] = [];
-  let current = '';
-  let inQuotes = false;
+function readRows(content: string): string[][] {
+  const delimiter = detectDelimiter(content);
+  const text = content
+    .replace(/\r\n?/g, '\n')
+    // Papa Parse only honors quotes at the edges of a value, so drop the spaces in `2020, "50,000" `
+    .replace(/[^\S\n]+$/gm, '')
+    .replace(new RegExp(`(^|${delimiter}) +(?="([^"]|"(${delimiter}|$)))`, 'gm'), '$1');
+  const parse = (csv: string) => Papa.parse<string[]>(csv, { delimiter, newline: '\n', skipEmptyLines: true });
 
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
+  // A quote that never closes would swallow every row after it, so read such a file line by line
+  const { data, errors } = parse(text);
+  const rows = errors.some(error => error.type === 'Quotes')
+    ? text.split('\n').flatMap(line => parse(line).data)
+    : data;
 
-    if (char === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        // Escaped quote
-        current += '"';
-        i++;
-      } else {
-        // Toggle quote mode
-        inQuotes = !inQuotes;
-      }
-    } else if (char === delimiter && !inQuotes) {
-      result.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-
-  result.push(current.trim());
-  return result;
+  return rows.map(row => row.map(value => value.trim()));
 }
 
 /**
@@ -289,13 +279,9 @@ export function parseCSV(content: string): ParseResult {
   const globalErrors: string[] = [];
   const rows: ParsedRow[] = [];
 
-  // Normalize line endings and split
-  const lines = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  const [headers, ...dataRows] = readRows(content);
 
-  // Filter out empty lines
-  const nonEmptyLines = lines.filter(line => line.trim() !== '');
-
-  if (nonEmptyLines.length === 0) {
+  if (!headers) {
     return {
       rows: [],
       detectedMode: null,
@@ -305,30 +291,9 @@ export function parseCSV(content: string): ParseResult {
     };
   }
 
-  // Detect delimiter
-  const delimiter = detectDelimiter(content);
-
-  // Parse header
-  const headerLine = nonEmptyLines[0];
-  const headers = parseCSVLine(headerLine, delimiter);
   const columnIndices = findColumnIndices(headers);
 
-  // Check if we have required columns
-  if (columnIndices.date === -1) {
-    globalErrors.push('Missing "date" column in header');
-  }
-  if (columnIndices.amount === -1) {
-    globalErrors.push('Missing "amount" column in header');
-  }
-
-  if (globalErrors.length > 0) {
-    // Try to parse anyway using default positions
-  }
-
-  // Parse data rows
-  const dataLines = nonEmptyLines.slice(1);
-
-  if (dataLines.length === 0) {
+  if (dataRows.length === 0) {
     return {
       rows: [],
       detectedMode: null,
@@ -338,10 +303,7 @@ export function parseCSV(content: string): ParseResult {
     };
   }
 
-  for (let i = 0; i < dataLines.length; i++) {
-    const line = dataLines[i];
-    const values = parseCSVLine(line, delimiter);
-
+  for (const [i, values] of dataRows.entries()) {
     const date = values[columnIndices.date] || '';
     const amount = values[columnIndices.amount] || '';
     const label = values[columnIndices.label];

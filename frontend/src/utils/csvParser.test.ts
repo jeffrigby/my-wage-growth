@@ -63,9 +63,20 @@ describe('parseCSV reading', () => {
     ]);
   });
 
+  it('reads empty quoted values, with or without spaces around them', () => {
+    expect(read('date, amount, label\n2020, 50000, ""\n2021,52000,""')).toEqual([
+      ['2020', 50000, undefined],
+      ['2021', 52000, undefined],
+    ]);
+  });
+
   it('skips blank lines and numbers the rows that are left', () => {
     const { rows } = parseCSV('\n\ndate,amount\n\n2020,50000\n   \n2021,52000\n\n');
     expect(rows.map(r => [r.rowNumber, r.date])).toEqual([[2, '2020'], [3, '2021']]);
+  });
+
+  it('skips rows of empty cells in a tab-separated file', () => {
+    expect(read('date\tamount\tlabel\n2020\t50000\tStart\n\t\t\n2021\t52000\tRaise\n\t\t')).toEqual(expected);
   });
 
   it('reports a row of empty values instead of skipping it', () => {
@@ -81,6 +92,13 @@ describe('parseCSV reading', () => {
 
   it('keeps the rows after a quote that never closes', () => {
     expect(read('date,amount,label\n2020,50000,"Start\n2021,52000,Raise')).toEqual(expected);
+  });
+
+  it('reads a line break inside a quoted value', () => {
+    expect(read('date,amount,label\n2020,50000,"New job,\nnew city"\n2021,52000,Raise')).toEqual([
+      ['2020', 50000, 'New job,\nnew city'],
+      ['2021', 52000, 'Raise'],
+    ]);
   });
 
   it.each(['', '\n \r\n', BOM])('reports an empty file: %j', content => {
