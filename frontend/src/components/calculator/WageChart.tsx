@@ -62,10 +62,11 @@ const WageChart: React.FC<WageChartProps> = ({ points, country, payLabel = 'Your
   const ticks = getTimeTicks(points, isWide ? 9 : 5);
   const moneyTicks = getMoneyTicks(points);
   const showMonths = ticks.some(time => new Date(time).getMonth() !== 0);
-  const isAhead = points.some(p => p.pay > p.needed);
+  // A gap under 1% is too thin to see, so it gets no legend entry
+  const isAhead = points.some(p => p.pay > p.needed * 1.01);
   // Redrawing over 500 points a frame stutters; otherwise follow the reduced-motion setting
   const animation = { isAnimationActive: points.length > 500 ? false : 'auto', animationDuration: 700 } as const;
-  const isBehind = points.some(p => p.pay < p.needed);
+  const isBehind = points.some(p => p.pay < p.needed * 0.99);
 
   return (
     <>

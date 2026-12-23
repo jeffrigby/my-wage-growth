@@ -85,7 +85,7 @@ export const CalculationDetails: React.FC<CalculationDetailsProps> = ({
             <Row label="Amount">{money(entry.amount)}</Row>
             {!annual && <Row label="Pay frequency">{PAY_FREQUENCIES[getEntryPayFrequency(entry)].label}</Row>}
             {entry.label && <Row label="Label">{entry.label}</Row>}
-            <Row label="Type">{annual ? 'Annual salary' : 'Paycheck'}</Row>
+            <Row label="Type">{annual ? 'Yearly pay' : 'Paycheck'}</Row>
           </dl>
         </section>
 

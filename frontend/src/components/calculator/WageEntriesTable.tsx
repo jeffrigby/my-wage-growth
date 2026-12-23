@@ -9,7 +9,7 @@ import { COUNTRIES, DATE_FORMATS, SUCCESS_MESSAGES } from '../../constants';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { parseDateOnly } from '../../utils/dates';
 import { formatMoney } from '../../utils/format';
-import { formatEntryDate, getEntryMetrics } from '../../utils/wageSummary';
+import { formatEntryDate, getEntryMetrics, getHardYears } from '../../utils/wageSummary';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
 import { Tooltip } from '../ui/Tooltip';
@@ -50,6 +50,7 @@ export const WageEntriesTable: React.FC = () => {
   const details = metrics.find(m => m.entry.id === detailsId);
   const deleting = entries.find(entry => entry.id === deletingId);
   const hasEntries = entries.length > 0;
+  const hardYears = getHardYears(metrics);
 
   useEffect(() => {
     if (!expandedId) return;
@@ -106,7 +107,7 @@ export const WageEntriesTable: React.FC = () => {
     <section aria-labelledby="history">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 id="history" className="text-2xl">{hasEntries ? 'Your pay history' : 'Have a spreadsheet?'}</h2>
-        <div className="no-print flex items-center gap-1">
+        <div className="no-print -ml-2.5 flex items-center gap-1 sm:ml-0">
           {hasEntries && (
             <>
               {entryMode === 'annual' && (
@@ -123,10 +124,14 @@ export const WageEntriesTable: React.FC = () => {
             <Icon name="import" />Import
           </button>
           {hasEntries && (
-            <button onClick={() => dispatch(openWageEntryModal())} className="btn-primary ml-1">Add entry</button>
+            <button onClick={() => dispatch(openWageEntryModal())} className="btn-primary ml-1">
+              {entryMode === 'annual' ? 'Add a year' : 'Add a paycheck'}
+            </button>
           )}
         </div>
       </div>
+
+      {hardYears && <p className="mb-6 max-w-[62ch] text-secondary">{hardYears}</p>}
 
       {!hasEntries && (
         <p className="max-w-[62ch] text-secondary">Import a CSV file with a date and an amount on each row. The import window has templates.</p>

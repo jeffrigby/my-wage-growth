@@ -7,12 +7,14 @@ import { Icon } from './Icon';
 export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, role = 'dialog', children, className = 'max-w-md' }) => {
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // Start on the first field, or on the dialog itself when it has none
+  // Start on the field marked data-autofocus, else the first field, else the dialog itself
   const handleOpenAutoFocus = (event: Event) => {
     event.preventDefault();
     openerRef.current = document.activeElement as HTMLElement | null;
     const panel = event.currentTarget as HTMLElement;
-    (panel.querySelector<HTMLElement>('input:not([type="file"])') ?? panel).focus();
+    const field = panel.querySelector<HTMLElement>('input[data-autofocus]')
+      ?? panel.querySelector<HTMLElement>('input:not([type="file"])');
+    (field ?? panel).focus();
   };
 
   // Radix returns focus to a Dialog.Trigger, and these dialogs open from state instead

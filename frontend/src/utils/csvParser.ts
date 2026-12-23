@@ -4,7 +4,7 @@
 
 import Papa from 'papaparse';
 import { VALIDATION, ERROR_MESSAGES, DEFAULT_PAY_FREQUENCY } from '../constants';
-import type { EntryMode, ImportWageEntryPayload, PayFrequency } from '../types';
+import type { EntryMode, ImportWageEntryPayload, PayFrequency, WageEntry } from '../types';
 import { toDateOnly } from './dates';
 
 export interface ParsedRow {
@@ -411,6 +411,38 @@ export function convertToWageEntries(
         ...(detectedMode === 'paycheck' && { payFrequency: row.payFrequency ?? DEFAULT_PAY_FREQUENCY })
       };
     });
+}
+
+/**
+ * Fit imported years into a pay history that holds one entry per year. Rows for the same
+ * year are separate jobs, so they add up. Years already entered are left as they are.
+ */
+export function mergeYears(
+  imported: ImportWageEntryPayload[],
+  existing: Pick<WageEntry, 'date'>[]
+): { entries: ImportWageEntryPayload[]; skipped: number[]; combined: number[] } {
+  const taken = new Set(existing.map(entry => parseInt(entry.date)));
+  const byYear = new Map<number, ImportWageEntryPayload>();
+  const skipped = new Set<number>();
+  const combined = new Set<number>();
+
+  for (const row of imported) {
+    const year = parseInt(row.date);
+    const sameYear = byYear.get(year);
+    if (taken.has(year)) {
+      skipped.add(year);
+    } else if (sameYear) {
+      combined.add(year);
+      byYear.set(year, {
+        ...sameYear,
+        amount: Math.round((sameYear.amount + row.amount) * 100) / 100,
+        label: [sameYear.label, row.label].filter(Boolean).join(', ').slice(0, 50) || undefined
+      });
+    } else {
+      byYear.set(year, row);
+    }
+  }
+  return { entries: [...byYear.values()], skipped: [...skipped], combined: [...combined] };
 }
 
 /**

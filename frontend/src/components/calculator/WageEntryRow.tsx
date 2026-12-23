@@ -15,10 +15,13 @@ interface WageEntryRowProps {
   onDelete: () => void;
 }
 
-const describe = ({ metrics: { entry, todaysValue }, country }: WageEntryRowProps) => {
+const describe = ({ metrics: { entry, previousEntry, todaysValue }, country }: WageEntryRowProps) => {
   const annual = isAnnual(entry);
+  const skipsYears = annual && previousEntry && parseInt(entry.date) - parseInt(previousEntry.date) > 1;
   return {
     date: formatEntryDate(entry),
+    // Its changes then cover more than the one year
+    since: skipsYears ? `Compared with ${formatEntryDate(previousEntry)}` : null,
     pay: formatMoney(entry.amount, country),
     payNote: annual
       ? null
@@ -45,7 +48,7 @@ const ToggleIcon: React.FC<{ isExpanded: boolean }> = ({ isExpanded }) => (
 export const WageEntryTableRow: React.FC<WageEntryRowProps> = props => {
   const { metrics, isExpanded, onToggle } = props;
   const { entry, nominalChange, inflationRate, realChange } = metrics;
-  const { date, pay, payNote, today } = describe(props);
+  const { date, since, pay, payNote, today } = describe(props);
   const cell = 'py-3.5 pl-4 text-right align-top tabular-nums';
 
   return (
@@ -61,6 +64,7 @@ export const WageEntryTableRow: React.FC<WageEntryRowProps> = props => {
             {date}
           </button>
           {entry.label && <span className="ml-6 block text-sm font-normal text-muted">{entry.label}</span>}
+          {since && <span className="ml-6 block text-sm font-normal text-muted">{since}</span>}
         </th>
         <td className={cell}>
           {pay}
@@ -84,7 +88,7 @@ export const WageEntryTableRow: React.FC<WageEntryRowProps> = props => {
 export const WageEntryListItem: React.FC<WageEntryRowProps> = props => {
   const { metrics, isExpanded, onToggle } = props;
   const { entry, previousEntry, nominalChange, inflationRate, realChange } = metrics;
-  const { date, pay, payNote, today } = describe(props);
+  const { date, since, pay, payNote, today } = describe(props);
 
   const figure = (label: string, value: string, color = '') => (
     <div className="flex justify-between gap-4">
@@ -99,6 +103,7 @@ export const WageEntryListItem: React.FC<WageEntryRowProps> = props => {
         <span className="flex-1">
           <span className="block font-medium">{date}</span>
           {entry.label && <span className="block text-sm text-muted">{entry.label}</span>}
+          {since && <span className="block text-sm text-muted">{since}</span>}
         </span>
         <span className="text-right">
           <span className="block font-medium tabular-nums">{pay}</span>

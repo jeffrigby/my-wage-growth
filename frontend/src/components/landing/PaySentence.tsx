@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { NumericFormat } from 'react-number-format';
 import { VALIDATION } from '../../constants';
 
@@ -10,28 +10,41 @@ interface AmountProps {
 }
 
 /** A yearly amount, in whole units. */
-const Amount: React.FC<AmountProps> = ({ label, symbol, value, onChange }) => (
-  <span className="whitespace-nowrap">
-    {symbol}
-    <NumericFormat
-      aria-label={label}
-      className="blank"
-      // For browsers that can't fit a field to its text
-      style={{ '--fallback-width': `${Math.max(2, value.toLocaleString('en-US').length) + 0.35}ch` } as React.CSSProperties}
-      inputMode="numeric"
-      autoComplete="off"
-      value={value || ''}
-      thousandSeparator
-      decimalScale={0}
-      allowNegative={false}
-      isAllowed={({ floatValue = 0 }) => floatValue <= VALIDATION.MAX_WAGE_AMOUNT}
-      onFocus={(event: React.FocusEvent<HTMLInputElement>) => event.target.select()}
-      onValueChange={({ floatValue = 0 }, { source }) => {
-        if (source === 'event') onChange(floatValue);
-      }}
-    />
-  </span>
-);
+const Amount: React.FC<AmountProps> = ({ label, symbol, value, onChange }) => {
+  const justFocused = useRef(false);
+
+  return (
+    <span className="whitespace-nowrap">
+      {symbol}
+      <NumericFormat
+        aria-label={label}
+        className="blank"
+        // For browsers that can't fit a field to its text
+        style={{ '--fallback-width': `${Math.max(2, value.toLocaleString('en-US').length) + 0.35}ch` } as React.CSSProperties}
+        inputMode="numeric"
+        autoComplete="off"
+        value={value || ''}
+        thousandSeparator
+        decimalScale={0}
+        allowNegative={false}
+        isAllowed={({ floatValue = 0 }) => floatValue <= VALIDATION.MAX_WAGE_AMOUNT}
+        // The first click or tab selects the amount, so typing replaces it. A click places
+        // the caret after focus and would undo the selection, so select again once it ends.
+        onMouseDown={event => {
+          justFocused.current = document.activeElement !== event.currentTarget;
+        }}
+        onClick={event => {
+          const field = event.currentTarget;
+          if (justFocused.current && field.selectionStart === field.selectionEnd) field.select();
+        }}
+        onFocus={(event: React.FocusEvent<HTMLInputElement>) => event.target.select()}
+        onValueChange={({ floatValue = 0 }, { source }) => {
+          if (source === 'event') onChange(floatValue);
+        }}
+      />
+    </span>
+  );
+};
 
 interface YearSelectProps {
   label: string;

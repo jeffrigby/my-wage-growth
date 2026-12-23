@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { selectCPIDataByCountry, selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
 import { formatMoney } from '../../utils/format';
+import { isAnnual } from '../../utils/inflationCalculator';
 import { LazyWageChart, loadChart } from './lazyWageChart';
 import {
   describePeriod,
@@ -48,7 +49,7 @@ export const WageAnswer: React.FC = () => {
   } else if (entries.length === 1) {
     const [only] = entries;
     const { todaysValue } = getEntryMetrics(entries, cpiData, calculationType)[0];
-    headline = 'Add one more entry to see if your pay kept up.';
+    headline = `Add one more ${isAnnual(only) ? 'year' : 'paycheck'} to see if your pay kept up.`;
     body = todaysValue
       ? `Your ${describePeriod(only)} pay is worth ${money(todaysValue)} a year in today’s money.`
       : 'Your pay needs a second date to compare with.';

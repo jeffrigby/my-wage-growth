@@ -4,6 +4,7 @@ import {
   checkEntryModeConflict,
   convertToWageEntries,
   generateTemplateCSV,
+  mergeYears,
   parseCSV,
 } from './csvParser';
 
@@ -212,5 +213,24 @@ describe('checkEntryModeConflict', () => {
   it('explains a mismatch', () => {
     expect(checkEntryModeConflict('paycheck', 'annual', true)).toMatch(/^Your existing entries use annual mode/);
     expect(checkEntryModeConflict('mixed', 'annual', true)).toBe('CSV contains mixed date formats');
+  });
+});
+
+describe('mergeYears', () => {
+  const rows = (content: string) => convertToWageEntries(parseCSV(`date,amount,label\n${content}`).rows, 'annual');
+
+  it('adds up rows for the same year, as with two jobs', () => {
+    const { entries, combined } = mergeYears(rows('2020,30000.10,Cafe\n2020,20000.20,Bar\n2021,52000,'), []);
+    expect(entries).toMatchObject([
+      { date: '2020-01-01', amount: 50000.3, label: 'Cafe, Bar' },
+      { date: '2021-01-01', amount: 52000 },
+    ]);
+    expect(combined).toEqual([2020]);
+  });
+
+  it('skips years already in the history', () => {
+    const { entries, skipped } = mergeYears(rows('2020,50000,\n2021,52000,'), [{ date: '2020-01-01' }]);
+    expect(entries.map(e => e.date)).toEqual(['2021-01-01']);
+    expect(skipped).toEqual([2020]);
   });
 });

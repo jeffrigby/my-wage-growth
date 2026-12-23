@@ -5,6 +5,7 @@ import {
   getChartPoints,
   getEntryMetrics,
   getExplanation,
+  getHardYears,
   getHeadline,
   getMoneyTicks,
   getSinceThen,
@@ -68,6 +69,12 @@ describe('sentences', () => {
       'You earned $66,550 a year. Keeping up with prices took $60,500, so you were $6,050 a year ahead. In today’s money that is $6,655.'
     );
     expect(getSinceThen(s, money)).toBe('Prices have risen another 10.0% since then. Matching that pay now takes $73,205.');
+  });
+
+  it('says nothing about prices since then while the last year is still under way', () => {
+    const s = summarize(annual(2020, 50000), annual(2023, 73205));
+    expect(getExplanation(s, money)).toMatch(/a year ahead\.$/);
+    expect(getSinceThen(s, money)).toBeNull();
   });
 });
 
@@ -139,5 +146,22 @@ describe('getMoneyTicks', () => {
     expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(max);
     expect(ticks.length).toBeGreaterThanOrEqual(2);
     expect(ticks.length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('getHardYears', () => {
+  const hardYears = (...entries: WageEntry[]) => getHardYears(getEntryMetrics(entries, cpi, 'annual-average'));
+
+  it.each([
+    ['names the years and the worst one', [annual(2020, 50000), annual(2021, 50000), annual(2022, 54000)],
+      'Prices outran your pay in 2021–2022. The worst was 2021, when it lost 9.1% of its buying power.'],
+    ['names a single year', [annual(2020, 50000), annual(2021, 60000), annual(2022, 60000)],
+      'Prices outran your pay once, in 2022, when it lost 9.1% of its buying power.'],
+    ['says when pay always kept up', [annual(2020, 50000), annual(2021, 55000), annual(2022, 66550)],
+      'Your pay kept up with prices the whole way.'],
+    ['leaves two entries to the headline', [annual(2020, 50000), annual(2021, 40000)], null],
+    ['leaves out paychecks', [paycheck('2020-03-01', 5), paycheck('2021-03-01', 5), paycheck('2022-03-01', 5)], null],
+  ])('%s', (_name, entries, expected) => {
+    expect(hardYears(...entries)).toBe(expected);
   });
 });
