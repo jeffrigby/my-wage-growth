@@ -114,7 +114,6 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
   - S3 bucket with versioning and lifecycle policies
   - CloudFront distribution with CORS configuration
   - AppConfig for centralized configuration
-  - Application Insights for monitoring
 - **Data Sources**:
   - US: Bureau of Labor Statistics API (requires API key)
   - Canada: Statistics Canada Web Data Service
@@ -122,8 +121,8 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 
 ### Frontend
 - **React 19 SPA**: Modern web application with TypeScript
-- **State Management**: Redux Toolkit 2.8 with listener middleware for persistence
-- **Routing**: React Router 7 with lazy loading
+- **State Management**: Redux Toolkit 2.8, persisted to LocalStorage from `store/index.ts`
+- **Routing**: React Router 8. Only the chart is loaded lazily
 - **UI/UX**:
   - Landing page at `/`, calculator at `/calculator`
   - Banknote identity: bottle-green ink on mint, Anybody headlines, Instrument Sans body ("Design Guidelines")
@@ -138,7 +137,7 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 
 ### Backend Patterns
 - **TypeScript** with ES modules and path aliases (`@/lib/*`, `@/handlers/*`)
-- **AWS Lambda Powertools** for structured logging, tracing, and metrics
+- **AWS Lambda Powertools** for structured logging, AppConfig parameters, and event parsing
 - **Middy middleware** for Lambda request/response handling
 - **Zod schemas** for runtime validation
 - **Environment-based configuration** using AWS AppConfig
@@ -149,11 +148,11 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 - **State Management**: Redux Toolkit with typed hooks (`useAppDispatch`, `useAppSelector`)
 - **Styling**: Tailwind CSS, with colors and type from the variables in `index.css`
 - **Error Handling**: Toast notifications with react-hot-toast
-- **Data Persistence**: LocalStorage via Redux listener middleware
+- **Data Persistence**: LocalStorage via a debounced `store.subscribe` in `store/index.ts`
 - **Type Safety**: Strict TypeScript with comprehensive interfaces
 - **Accessibility**: Radix UI primitives for tooltips, keyboard navigation, ARIA labels
 - **Table UX**: Expandable row drawers instead of action columns (click-to-expand with keyboard support)
-- **Terminology**: "Gross Pay" (not "Amount"), "Change" (not "Raise"), "Gain/Loss" and "Real Gain/Loss" columns
+- **Terminology**: "Gross Pay" (not "Amount"), "Gain/Loss" and "Real Gain/Loss" for change columns
 
 ## Project Structure
 
@@ -164,7 +163,7 @@ backend/src/
 │   ├── get-canadian-cpi-data.ts   # Canadian Stats Canada CPI data fetcher
 │   └── get-uk-cpi-data.ts         # UK ONS CPI data fetcher
 ├── lib/              # Shared utilities
-│   ├── aws.*.ts      # AWS service integrations (S3, AppConfig)
+│   ├── aws.*.ts      # AWS service integrations (S3, AppConfig, CloudFront)
 │   ├── bls-api.ts    # US Bureau of Labor Statistics API client
 │   ├── stats-canada-api.ts # Statistics Canada API client
 │   ├── uk-ons-api.ts # UK Office for National Statistics API client
@@ -178,7 +177,9 @@ frontend/src/
 │   ├── landing/      # Landing page: the note, the pay sentence, the shrinking 100, the example pay histories
 │   ├── calculator/   # Wage entry components
 │   │   ├── WageEntriesTable.tsx    # Main table with entry management
-│   │   ├── EditableTableRow.tsx    # Expandable row with action drawer
+│   │   ├── WageEntryRow.tsx        # Expandable row with action drawer
+│   │   ├── WageAnswer.tsx          # Result summary and chart
+│   │   ├── WageChart.tsx           # Pay against prices, loaded lazily
 │   │   ├── WageEntryModal.tsx      # Add/edit entry modal
 │   │   ├── CSVImportModal.tsx      # Bulk CSV import with validation
 │   │   ├── CalculationDetails.tsx  # Shows inflation calculation formulas
@@ -191,20 +192,23 @@ frontend/src/
 │       ├── ConfirmDialog.tsx        # Confirmation dialog
 │       ├── CountryDropdown.tsx      # Country selector
 │       ├── ThemeToggle.tsx          # Dark mode toggle
-│       └── CPILoadingOverlay.tsx    # CPI data loading state
+│       └── CPIErrorBanner.tsx       # CPI data load failure
 ├── hooks/           # Custom React hooks
-├── routes/          # Route components
+├── contexts/        # React contexts (theme)
 ├── pages/           # Full page components
 │   ├── LandingPage.tsx             # /
 │   ├── CalculatorPage.tsx          # /calculator
-│   └── PreTaxHelpPage.tsx          # Help page for finding gross income
+│   ├── AboutPage.tsx               # /about
+│   ├── PreTaxHelpPage.tsx          # Help page for finding gross income
+│   └── NotFoundPage.tsx            # Any other path
 ├── store/           # Redux store and slices
 ├── types/           # TypeScript definitions
 ├── utils/           # Utility functions
 │   ├── inflationCalculator.ts      # CPI calculations and formatting
 │   ├── landing.ts                  # Landing page results and note shape
 │   ├── guilloche.ts                # Banknote engraving, drawn on canvas
-│   └── csvParser.ts                # CSV parsing with validation
+│   ├── csvParser.ts                # CSV parsing with validation
+│   └── dates.ts                    # Calendar-day date parsing and comparison
 └── constants/       # App constants
 ```
 
@@ -222,116 +226,12 @@ frontend/src/
 
 To be implemented:
 - Component testing with React Testing Library
-- Redux store testing
+- Redux store testing beyond `cpiSlice` and `wageEntriesSlice`
 - E2E tests for critical user flows
 
 ## Current State
 
-### Backend
-- **US CPI Lambda**: ✅ Operational for fetching 11 BLS CPI series with API key authentication
-- **Canadian CPI Lambda**: ✅ Operational for fetching 10 Statistics Canada CPI series
-- **UK CPI Lambda**: ✅ Operational for fetching UK ONS CPI series
-- **CORS Configuration**: ✅ Configurable via CloudFormation parameter
-- **Infrastructure**: ✅ Fully deployed with monitoring
-
-### Frontend
-- **Foundation (Phase 1)**: ✅ Complete - Project setup, routing, theme system
-- **Data Layer (Phase 2)**: ✅ Complete - Redux store, CPI data fetching
-- **Entry Components (Phase 3)**: ✅ Complete
-  - ✅ Wage entry form with validation
-  - ✅ Modal-based entry editing
-  - ✅ Table with expandable row drawers
-  - ✅ Three-column inflation metrics (Raise, Inflation, Gain)
-  - ✅ Column header tooltips explaining metrics
-  - ✅ CSV bulk import with drag-and-drop
-  - ✅ Entry mode locking
-  - ✅ Clear all with confirmation
-  - ✅ Toast notifications
-  - ✅ Calculation details modal with formulas
-  - ✅ Pre-tax help page with country-specific guidance
-  - ✅ Country switching preserves entries (recalculates with new CPI)
-- **Visualization (Phase 4)**: ⏳ Not started - Charts and statistics
-- **Sharing (Phase 5)**: ⏳ Not started - URL sharing, export features
-
-## Recent Updates
-
-### Infrastructure
-1. **npm Workspaces**: Converted monorepo to use npm workspaces
-   - Single root `package.json` with workspace configuration
-   - Shared dependencies hoisted to root `node_modules`
-   - Single `package-lock.json` at root for consistent versioning
-   - Convenience scripts for cross-workspace commands
-
-### Backend
-1. **AppConfig IAM Permissions** (commit 951ab1d):
-   - Added StartConfigurationSession and GetLatestConfiguration actions
-   - Fixed authorization errors when Lambda functions access AppConfig
-   - Applied to all three CPI data functions (US, Canadian, UK)
-
-2. **Vitest v4 Upgrade** (commit bc94366):
-   - Upgraded from Vitest v2 to v4
-   - Fixed handler tests to work with new version
-   - Updated test configuration
-
-3. **CORS Configuration**: Added `AllowedOrigins` parameter for production deployments
-4. **S3 CORS Rules**: Configured bucket CORS for frontend access
-5. **CloudFront Headers**: Custom response headers policy for CORS
-
-### Frontend
-1. **Editorial Redesign** (commit 71d56ed, since replaced by the banknote identity):
-   - Replaced cyberpunk/neon design with clean data-journalism aesthetic
-   - Typography: Fraunces serif headlines, DM Sans body text
-   - Color: Deep navy primary (#1E3A5F light, #5B8BD4 dark)
-   - Custom SVG icons replacing Font Awesome where appropriate
-   - Minimal, functional UI with stripped excessive copy
-
-2. **Table UX Improvements**:
-   - **Expandable Row Drawers** (commit 710451c): Click row to reveal action buttons (Details, Edit, Delete)
-   - **Three-Column Metrics** (commit b7e2397): Split into Raise, Inflation, and Gain columns
-   - **Column Tooltips** (commit b7e2397): Radix UI tooltips explaining each metric
-   - **Terminology Updates** (commit c896d07): "Gross Pay" instead of "Amount", "Change" instead of "Raise"
-   - **Gain/Loss Labels** (commit ef7cf78): Parallel terminology for nominal and real changes
-   - Today's value column (inflation-adjusted)
-   - Color-coded growth indicators
-   - Keyboard accessibility (Enter/Space to toggle, Escape to close)
-   - CPI data date range display in table footer
-
-3. **CSV Bulk Import** (commit c71e866):
-   - CSVImportModal component with drag-and-drop upload
-   - Auto-detection of annual (YYYY) vs paycheck (YYYY-MM-DD) formats
-   - Preview table with validation before import
-   - Template generation for easy setup
-   - csvParser utility with comprehensive validation
-
-4. **Country Switching** (commit 996073f):
-   - Preserves wage entries when switching countries
-   - Recalculates inflation using new country's CPI data
-   - Updates currency symbols automatically
-
-5. **Pre-Tax Help** (commit a35c795):
-   - New /help/pre-tax page with country-specific guidance
-   - W-2 Box 3/5 for US, T4 Box 14 for Canada, P60 for UK
-   - Enhanced modal help text that adapts to country and entry mode
-
-6. **Entry Mode Locking**: Prevents mixing annual and paycheck entries
-
-7. **Form Improvements**:
-   - Fixed amount input validation (step="0.01")
-   - Allow future dates with CPI fallback
-   - Fixed date display timezone issues
-
-8. **UI Components**:
-   - Tooltip (Radix UI wrapper for accessible tooltips)
-   - ConfirmDialog for destructive actions
-   - CPILoadingOverlay for data fetching
-   - Toast notifications with react-hot-toast
-
-9. **Inflation Calculator**: Comprehensive utility module with:
-   - getCPIForDate() with interpolation
-   - adjustToLatestCPI() for current dollar calculations
-   - calculatePercentageChange() for growth tracking
-   - calculateInflationRate() following BLS methodology
-   - Formatting utilities with color coding
+The three CPI Lambdas run on a weekday schedule. The wage entry UI and the pay chart are complete. URL sharing is not built yet. `frontend/IMPLEMENTATION_PLAN.md` tracks phase status.
 
 ## S3 Data Structure
 
@@ -379,7 +279,7 @@ To add EU or other countries:
 2. **Backend - Create Lambda handler** using shared utilities:
    ```typescript
    const rawKeys = await saveRawCpiData(rawData, seriesIds, 'eu', 'EU ECB');
-   const simplifiedData = transformMultiSeriesCpiData(rawData, seriesIds, 'EU ECB');
+   const simplifiedData = transformMultiSeriesCpiData(rawData, seriesIds.map((s) => s.enumValue), 'EU ECB');
    const keys = await saveProcessedCpiData(simplifiedData, seriesIds, 'eu', 'EU ECB');
    ```
 3. **Backend - Update SAM template** with new Lambda function
@@ -412,7 +312,7 @@ Pay is drawn as a banknote, and inflation cuts it:
 ## Claude Code Guidelines
 
 ### Workflow
-- For non-trivial implementation tasks, use **plan mode** to design and get approval before coding
+- Get my approval before any deploy other than the automatic dev deploy on merge, before a SAM change that replaces or deletes a resource, and before changing the S3 key layout or processed JSON format, because the frontend reads both. Other implementation work can proceed without a plan review
 - Before a major refactor, ask if I would like to commit uncommitted changes first
 - Commit and open pull requests without asking ("Landing a Change")
 - Run the app locally to test changes when possible
@@ -428,11 +328,11 @@ Pay is drawn as a banknote, and inflation cuts it:
 
 ### Backend
 - Get CloudFront domain: `sam list stack-outputs --output json | jq -r '.[] | select(.OutputKey == "CloudFrontDistributionDomainName") | .OutputValue'`
-- Test specific Lambda: `sam local invoke FunctionName -e events/test-event.json`
+- Test specific Lambda: `sam local invoke GetUSCPIDataFunction -e events/get-us-cpi-data-event.json` (the UK and Canadian functions have matching event files)
 - View logs: `sam logs -n FunctionName --tail`
 
 ### Frontend
-- Clear localStorage: Open DevTools Console and run the utility function
+- Clear saved entries: use the table's clear-all action. Deleting `wage-growth-state` in DevTools does not stick, because the store saves again on page unload
 - Test dark mode: Use the theme toggle in the header
 - Example pay exists only on the landing page (`PAY_EXAMPLES`). The calculator holds only what the visitor entered
 
@@ -440,6 +340,7 @@ Pay is drawn as a banknote, and inflation cuts it:
 
 ### Backend (Lambda Functions)
 - `WAGE_GROWTH_BUCKET` - S3 bucket name
+- `CLOUDFRONT_DISTRIBUTION_ID` - CloudFront distribution to invalidate after each data refresh
 - `APPCONFIG_APP_ID` - AppConfig application ID
 - `APPCONFIG_ENV_ID` - AppConfig environment ID
 - `APPCONFIG_PROFILE_ID` - AppConfig profile ID
@@ -453,7 +354,4 @@ Pay is drawn as a banknote, and inflation cuts it:
 ## Maintenance Advice
 
 - Before installing packages, ensure they are currently maintained
-- Review dependency updates regularly
-- Monitor Lambda cold starts and optimize if needed
 - Check CPI data source APIs for changes
-- Keep TypeScript and ESLint configs up to date
