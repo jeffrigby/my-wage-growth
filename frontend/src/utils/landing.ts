@@ -1,4 +1,4 @@
-import type { CPIData, WageEntry } from '../types';
+import type { CPIData, WageEntry, YearlyPayPayload } from '../types';
 import { getAnnualAverageCPI, getLatestCPI } from './inflationCalculator';
 import { getWageSummary, type WageSummary } from './wageSummary';
 
@@ -84,3 +84,48 @@ export interface NoteShape {
  */
 export const getNoteShape = (ratio: number): NoteShape =>
   ratio < 1 ? { kept: ratio, mark: null } : { kept: 1, mark: ratio > 1.005 ? 1 / ratio : null };
+
+/** What is left of the 100 at a moment between years. `at` counts years from the first. */
+export const getLengthAt = (strips: MoneyLeft[], at: number): number => {
+  const position = Math.min(strips.length - 1, Math.max(0, at));
+  const year = Math.floor(position);
+  const next = strips[Math.min(strips.length - 1, year + 1)];
+  return strips[year].left + (next.left - strips[year].left) * (position - year);
+};
+
+export interface PayExample {
+  id: string;
+  name: string;
+  detail: string;
+  /** Pay in a year, as a multiple of pay in the first year */
+  payIn: (yearsLater: number) => number;
+}
+
+/** Made-up pay histories for the landing page. They never reach the calculator. */
+export const PAY_EXAMPLES: PayExample[] = [
+  {
+    id: 'steady',
+    name: '3% every year',
+    detail: 'A raise each January, like clockwork.',
+    payIn: years => 1.03 ** years,
+  },
+  {
+    id: 'once',
+    name: 'One big raise, then nothing',
+    detail: '20% more after two years, then the same pay since.',
+    payIn: years => (years < 2 ? 1 : 1.2),
+  },
+  {
+    id: 'moved',
+    name: 'Changed jobs',
+    detail: 'Small raises, then 20% more at a new employer.',
+    payIn: years => 1.03 ** (years < 3 ? years : years - 1) * (years < 3 ? 1 : 1.2),
+  },
+];
+
+/** An example's pay for each year, rounded to whole hundreds. */
+export const getExamplePay = (example: PayExample, firstPay: number, fromYear: number, toYear: number): YearlyPayPayload[] =>
+  Array.from({ length: toYear - fromYear + 1 }, (_, years) => ({
+    date: `${fromYear + years}-01-01`,
+    amount: Math.round((firstPay * example.payIn(years)) / 100) * 100,
+  }));

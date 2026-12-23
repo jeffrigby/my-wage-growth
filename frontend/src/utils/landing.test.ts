@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CPIData } from '../types';
 import { sampleCurve } from './guilloche';
-import { comparePay, getMoneyLeft, getNoteShape, getPriceCurve, getVerdict } from './landing';
+import { comparePay, getExamplePay, getLengthAt, getMoneyLeft, getNoteShape, getPriceCurve, getVerdict, PAY_EXAMPLES } from './landing';
 
 // Prices: 100 in 2020, 110 in 2021, then 125 for the first months of 2022
 const months: Record<string, number> = { '2022-01': 125, '2022-02': 125 };
@@ -58,6 +58,30 @@ describe('getMoneyLeft', () => {
 
   it('is empty when prices start later', () => {
     expect(getMoneyLeft(2010, cpi)).toEqual([]);
+  });
+});
+
+describe('getLengthAt', () => {
+  const strips = [{ year: 2020, left: 100 }, { year: 2021, left: 90 }, { year: 2022, left: 80 }];
+
+  it('moves evenly from one year to the next', () => {
+    expect([0, 0.5, 1, 1.5, 2].map(at => getLengthAt(strips, at))).toEqual([100, 95, 90, 85, 80]);
+  });
+
+  it('holds at both ends', () => {
+    expect(getLengthAt(strips, -1)).toBe(100);
+    expect(getLengthAt(strips, 9)).toBe(80);
+  });
+});
+
+describe('getExamplePay', () => {
+  const payFor = (id: string) =>
+    getExamplePay(PAY_EXAMPLES.find(example => example.id === id)!, 55000, 2020, 2026).map(({ amount }) => amount);
+
+  it('gives each example one amount a year', () => {
+    expect(payFor('steady')).toEqual([55000, 56700, 58300, 60100, 61900, 63800, 65700]);
+    expect(payFor('once')).toEqual([55000, 55000, 66000, 66000, 66000, 66000, 66000]);
+    expect(payFor('moved')).toEqual([55000, 56700, 58300, 70000, 72100, 74300, 76500]);
   });
 });
 

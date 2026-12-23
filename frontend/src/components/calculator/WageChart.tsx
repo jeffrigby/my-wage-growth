@@ -9,6 +9,7 @@ import { getMoneyTicks, getTimeTicks, type ChartPoint } from '../../utils/wageSu
 interface WageChartProps {
   points: ChartPoint[];
   country: string;
+  payLabel?: string;
 }
 
 const LINE = 'inline-block w-5 h-0.5 rounded-full shrink-0';
@@ -27,7 +28,7 @@ const compact = (amount: number, country: string) => {
   return formatMoney(amount, country);
 };
 
-const ChartTooltip: React.FC<Partial<TooltipContentProps> & { country: string }> = ({ active, payload, country }) => {
+const ChartTooltip: React.FC<Partial<TooltipContentProps> & { country: string; payLabel: string }> = ({ active, payload, country, payLabel }) => {
   const point = payload?.[0]?.payload as ChartPoint | undefined;
   if (!active || !point) return null;
   const gap = point.pay - point.needed;
@@ -43,7 +44,7 @@ const ChartTooltip: React.FC<Partial<TooltipContentProps> & { country: string }>
     <div className="rounded-md border border-border bg-surface px-3.5 py-2.5 text-sm shadow-(--shadow)">
       <p className="mb-1 font-medium">{format(point.time, DATE_FORMATS.DISPLAY_LONG_MONTH)}</p>
       <dl>
-        {row(<span className={LINE} style={{ background: 'var(--chart-pay)' }} />, 'Your pay', formatMoney(point.pay, country))}
+        {row(<span className={LINE} style={{ background: 'var(--chart-pay)' }} />, payLabel, formatMoney(point.pay, country))}
         {row(<span className={LINE} style={{ background: 'var(--chart-prices)' }} />, 'Needed', formatMoney(point.needed, country))}
         {row(
           <span className={`${SWATCH} mx-1`} style={{ background: `var(${gap < 0 ? '--chart-behind' : '--chart-ahead'})` }} />,
@@ -56,7 +57,7 @@ const ChartTooltip: React.FC<Partial<TooltipContentProps> & { country: string }>
 };
 
 /** Pay steps up at each entry while prices climb month by month; the shading is the gap. */
-const WageChart: React.FC<WageChartProps> = ({ points, country }) => {
+const WageChart: React.FC<WageChartProps> = ({ points, country, payLabel = 'Your pay' }) => {
   const isWide = useMediaQuery('(min-width: 640px)');
   const ticks = getTimeTicks(points, isWide ? 9 : 5);
   const moneyTicks = getMoneyTicks(points);
@@ -69,7 +70,7 @@ const WageChart: React.FC<WageChartProps> = ({ points, country }) => {
   return (
     <>
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm sm:gap-x-5 text-secondary">
-        <LegendItem mark={LINE} color="--chart-pay">Your pay</LegendItem>
+        <LegendItem mark={LINE} color="--chart-pay">{payLabel}</LegendItem>
         <LegendItem mark={LINE} color="--chart-prices">Needed to keep up with prices</LegendItem>
         {isAhead && <LegendItem mark={SWATCH} color="--chart-ahead">Ahead</LegendItem>}
         {isBehind && <LegendItem mark={SWATCH} color="--chart-behind">Behind</LegendItem>}
@@ -105,7 +106,7 @@ const WageChart: React.FC<WageChartProps> = ({ points, country }) => {
           width="auto"
         />
         <Tooltip
-          content={props => <ChartTooltip active={props.active} payload={props.payload} country={country} />}
+          content={props => <ChartTooltip active={props.active} payload={props.payload} country={country} payLabel={payLabel} />}
           cursor={{ stroke: 'var(--text-muted)', strokeWidth: 1 }}
         />
         <Area dataKey="ahead" stroke="none" fill="var(--chart-ahead)" fillOpacity={0.18} activeDot={false} {...animation} />

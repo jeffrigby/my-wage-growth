@@ -12,18 +12,20 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@reduxjs/toolkit": "^2.8.2",
     "@tailwindcss/vite": "^4.1.12",
     "date-fns": "^4.1.0",
-    "framer-motion": "^12.23.12",
+    "motion": "^15.0.3",
     "pako": "^3.0.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-hot-toast": "^2.6.0",
+    "react-number-format": "^5.4.5",
     "react-redux": "^9.2.0",
     "react-router": "^8.1.0",
-    "recharts": "^3.1.2",
+    "recharts": "^3.11.3",
     "tailwindcss": "^4.1.12",
     "uuid": "^14.0.1"
   },

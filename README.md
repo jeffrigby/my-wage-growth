@@ -42,7 +42,7 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
   - 🇨🇦 Statistics Canada
   - 🇬🇧 UK Office for National Statistics
 - **Privacy First**: All calculations happen in your browser; your data never leaves your device
-- **Landing Page**: Type two salaries into a sentence and watch inflation cut the banknote. Carries your numbers into the calculator
+- **Landing Page**: Type two salaries into a sentence and watch inflation cut the banknote, scroll through what $100 has lost, and compare three example pay histories. Only numbers you typed carry into the calculator
 - **Dark Mode**: Automatic theme detection
 - **Accessibility**: Keyboard navigation, ARIA labels, Radix UI components
 
@@ -60,8 +60,10 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
 - **React Router 7** - Client-side routing with lazy loading
 - **Tailwind CSS 4.1** - Banknote design system (Anybody + Instrument Sans)
 - **Radix UI** - Accessible tooltip components
-- **Framer Motion** - Smooth animations and transitions
-- **Recharts 3.1** - Data visualization charts
+- **Motion 15** - Scroll effects, animations and transitions
+- **NumberFlow** - Rolling numbers
+- **react-number-format** - Amount fields
+- **Recharts 3.11** - Data visualization charts
 - **Vite 7** - Lightning-fast development and optimized production builds
 
 ### Backend (AWS Serverless)

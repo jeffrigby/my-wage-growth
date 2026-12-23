@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { setCountry } from '../../store/slices/wageEntriesSlice';
 import { COUNTRIES } from '../../constants';

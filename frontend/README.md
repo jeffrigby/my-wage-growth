@@ -18,7 +18,7 @@ This application allows users to:
 - **State Management**: Redux Toolkit 2.8 with listener middleware
 - **Routing**: React Router 7
 - **Styling**: Tailwind CSS 4.1 with glass-morphism design
-- **Animations**: Framer Motion
+- **Animations**: Motion, NumberFlow
 - **Charts**: Recharts
 - **Date Handling**: date-fns
 - **Icons**: Inline SVG (`src/components/ui/Icon.tsx`)
@@ -31,13 +31,13 @@ This application allows users to:
 - **Entry Modes**: Annual salary or specific paycheck dates
 - **Real-time Calculations**: Inflation adjustments using official CPI data
 - **Smart Validations**: Date range checking against available CPI data
-- **Sample Data**: Pre-populated examples for each country
+- **Example Pay**: Three example pay histories for each country, on the landing page only
 
 ### User Experience
 - **Dark Mode**: System preference detection with manual toggle
 - **Responsive Design**: Mobile-optimized with progressive disclosure
 - **Toast Notifications**: Success/error feedback
-- **Smooth Animations**: Framer Motion transitions
+- **Smooth Animations**: Motion scroll effects and transitions
 - **Glass-morphism UI**: Modern blur effects and transparency
 
 ### Data Management
@@ -144,7 +144,6 @@ The app uses Redux Toolkit with three slices:
 2. **wageEntriesSlice** - Wage entry CRUD operations
    - Entry mode management
    - Country/currency switching
-   - Sample data loading
 
 3. **uiSlice** - UI state management
    - Theme preferences
