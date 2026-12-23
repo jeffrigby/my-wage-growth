@@ -54,7 +54,8 @@ export const WageEntriesTable: React.FC = () => {
   useEffect(() => {
     if (!expandedId) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpandedId(null);
+      // An open dialog, menu or tooltip has already used this Escape to close itself
+      if (event.key === 'Escape' && !event.defaultPrevented) setExpandedId(null);
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);

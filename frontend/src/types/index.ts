@@ -209,6 +209,7 @@ export interface ModalProps extends BaseComponentProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  role?: 'dialog' | 'alertdialog';
 }
 
 // Utility types for Redux Toolkit
