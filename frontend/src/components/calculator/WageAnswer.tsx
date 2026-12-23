@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
 import { loadSampleData } from '../../store/slices/wageEntriesSlice';
@@ -6,6 +6,7 @@ import { selectCPIDataByCountry, selectCPIDateRangeByCountry } from '../../store
 import { SAMPLE_DATA } from '../../constants';
 import type { WageEntry } from '../../types';
 import { formatMoney } from '../../utils/format';
+import { LazyWageChart, loadChart } from './lazyWageChart';
 import {
   describePeriod,
   getChartPoints,
@@ -15,13 +16,6 @@ import {
   getSinceThen,
   getWageSummary,
 } from '../../utils/wageSummary';
-
-// Recharts is large, so the page can render its text before the chart code arrives
-// Without the catch, a failed download would take the whole page down
-const loadChart = () => import('./WageChart').catch(() => ({
-  default: () => <p className="text-muted">The chart didn’t load. Reload the page to see it.</p>,
-}));
-const WageChart = lazy(loadChart);
 
 /** The page's opening: the answer in words, then the chart behind it. */
 export const WageAnswer: React.FC = () => {
@@ -96,7 +90,7 @@ export const WageAnswer: React.FC = () => {
         <figure className="mt-8 min-h-[17.5rem] sm:min-h-[21rem]" aria-label={summary ? `Chart: ${headline}` : 'Example chart'}>
           {points.length > 0 && (
             <Suspense fallback={null}>
-              <WageChart points={points} country={country} />
+              <LazyWageChart points={points} country={country} />
               <figcaption className="mt-3 text-sm text-muted">
                 {isExample
                   ? `Example: a ${money(from.amount)} salary in ${from.date.slice(0, 4)}, raised each year to ${money(to.amount)} in ${to.date.slice(0, 4)}.`

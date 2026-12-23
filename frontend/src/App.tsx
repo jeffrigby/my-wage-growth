@@ -5,7 +5,8 @@ import { store } from './store';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { CPIDataProvider } from './components/providers/CPIDataProvider';
 import { MainLayout } from './components/layout/MainLayout';
-import { HomePage } from './pages/HomePage';
+import { CalculatorPage } from './pages/CalculatorPage';
+import { LandingPage } from './pages/LandingPage';
 import { AboutPage } from './pages/AboutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PreTaxHelpPage } from './pages/PreTaxHelpPage';
@@ -18,7 +19,8 @@ function App() {
           <Router>
             <MainLayout>
               <Routes>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/calculator" element={<CalculatorPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/help/pre-tax" element={<PreTaxHelpPage />} />
                 <Route path="*" element={<NotFoundPage />} />

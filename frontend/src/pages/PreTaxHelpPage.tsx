@@ -113,7 +113,7 @@ export const PreTaxHelpPage: React.FC = () => {
       </p>
       <p>If you had more than one job, add them together, or track one job on its own.</p>
 
-      <Link to="/" className="btn-primary mt-8">Back to the calculator</Link>
+      <Link to="/calculator" className="btn-primary mt-8">Back to the calculator</Link>
     </article>
   );
 };

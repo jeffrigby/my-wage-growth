@@ -4,60 +4,69 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --primary: #1E3A5F;
-  --primary-hover: #2C4A73;
-  --primary-light: #E8EDF2;
-  --on-primary: #FFFFFF;
+  /* Bottle-green ink on mint note paper; rose for behind, teal for ahead, marigold for emphasis */
+  --primary: #06332E;
+  --primary-hover: #0C4A43;
+  --primary-light: #BFDCD1;
+  --on-primary: #EAF6F0;
 
-  --background: #FAFAF8;
-  --surface: #FFFFFF;
-  --border: #E3E2DD;
-  --border-light: #F1F0EC;
+  --background: #D8EBE4;
+  --surface: #F6FBF7;
+  --border: #A8CBBF;
+  --border-light: #C9E2D8;
 
-  --text-primary: #1A1D21;
-  --text-secondary: #474D55;
-  --text-muted: #666C74;
+  --text-primary: #06332E;
+  --text-secondary: #24504A;
+  --text-muted: #3F665D;
 
-  --positive: #117243;
-  --negative: #B3261E;
-  --error: #B3261E;
-  --warning: #8A5A00;
+  --positive: #00605A;
+  --negative: #AE1240;
+  --error: #AE1240;
+  --warning: #774A00;
 
   /* Chart: pay line, price line, and the gap between them */
-  --chart-pay: #24579C;
-  --chart-prices: #7B828B;
-  --chart-ahead: #0E8A4E;
-  --chart-behind: #A82A1E;
+  --chart-pay: #06332E;
+  --chart-prices: #5B8177;
+  --chart-ahead: #007F78;
+  --chart-behind: #D81E50;
 
-  --shadow: 0 12px 32px rgba(20, 30, 45, 0.16);
+  /* The landing page's dark and bright bands */
+  --band: #06332E;
+  --band-ink: #E3F3EB;
+  --band-muted: #9CC4B7;
+  --marigold: #F5A300;
+
+  --shadow: 0 12px 32px rgba(6, 51, 46, 0.2);
 
   color-scheme: light;
 }
 
 .dark {
-  --primary: #8FB4EA;
-  --primary-hover: #A9C6F0;
-  --primary-light: #1D2B40;
-  --on-primary: #0F1620;
+  --primary: #F5A300;
+  --primary-hover: #FFB82E;
+  --primary-light: #1A4940;
+  --on-primary: #06332E;
 
-  --background: #0F1620;
-  --surface: #18212E;
-  --border: #2B3746;
-  --border-light: #1B2533;
+  --background: #052A26;
+  --surface: #0B3B35;
+  --border: #22574E;
+  --border-light: #0E423B;
 
-  --text-primary: #EEF1F5;
-  --text-secondary: #B9C2CE;
-  --text-muted: #8D99A8;
+  --text-primary: #E3F3EB;
+  --text-secondary: #B5D5CA;
+  --text-muted: #8FB6A9;
 
-  --positive: #4DB884;
-  --negative: #F0786C;
-  --error: #F0786C;
-  --warning: #E0B354;
+  --positive: #52CFC1;
+  --negative: #FF8DA6;
+  --error: #FF8DA6;
+  --warning: #FFC04D;
 
-  --chart-pay: #5B8BD4;
-  --chart-prices: #8D99A8;
-  --chart-ahead: #3DAA74;
-  --chart-behind: #D4483F;
+  --chart-pay: #E3F3EB;
+  --chart-prices: #7DA699;
+  --chart-ahead: #2FB5A8;
+  --chart-behind: #FF5C82;
+
+  --band: #03201D;
 
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 
@@ -65,8 +74,8 @@
 }
 
 @theme inline {
-  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Anybody', 'Arial Black', sans-serif;
 
   --color-primary: var(--primary);
   --color-primary-light: var(--primary-light);
@@ -96,9 +105,9 @@
 
   h1, h2, h3 {
     font-family: var(--font-display);
-    font-weight: 500;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 
@@ -189,12 +198,12 @@
   }
 
   .btn-danger {
-    background: #B3261E;
+    background: #AE1240;
     color: #FFFFFF;
   }
 
   .btn-danger:hover {
-    background: #931F18;
+    background: #8C0C32;
   }
 
   /* Text pages: About, pre-tax help */
@@ -242,6 +251,120 @@
   }
 }
 
+/* Landing page */
+@keyframes note-print {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 2.8vw, 2.5rem);
+  }
+
+  .display-xl {
+    font-family: var(--font-display);
+    font-size: clamp(2.75rem, 8.8vw, 8.5rem);
+    font-weight: 800;
+    font-stretch: 100%;
+    line-height: 0.92;
+    letter-spacing: -0.035em;
+  }
+
+  .display-lg {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4.8vw, 4.5rem);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+  }
+
+  .btn-large {
+    min-height: 3.25rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  /* A blank in a sentence: reads as text, edits as a field */
+  .blank,
+  input.blank {
+    width: auto;
+    padding: 0 0.12em;
+    font: inherit;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid var(--marigold);
+    border-radius: 0;
+  }
+
+  input.blank {
+    width: var(--fallback-width);
+  }
+
+  @supports (field-sizing: content) {
+    input.blank {
+      field-sizing: content;
+      width: auto;
+      min-width: 2ch;
+    }
+  }
+
+  .blank:hover {
+    background: color-mix(in srgb, var(--marigold) 18%, transparent);
+  }
+
+  .blank:focus,
+  input.blank:focus {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  select.blank {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 0.9em;
+    background: no-repeat right 0.12em center / 0.55em
+      linear-gradient(transparent, transparent);
+  }
+
+  select.blank option {
+    font-size: 1rem;
+    color: var(--text-primary);
+    background: var(--surface);
+  }
+
+  /* The note and the piece that falls off it move together when the numbers change */
+  .note-part {
+    position: absolute;
+    inset: 0;
+    transition: clip-path 900ms cubic-bezier(0.7, 0, 0.2, 1), transform 1100ms cubic-bezier(0.3, 0, 0.2, 1),
+      filter 900ms ease-out, opacity 500ms ease-out;
+  }
+
+  .note-print {
+    animation: note-print 1300ms cubic-bezier(0.4, 0, 0.3, 1) both;
+  }
+
+  .note-figure {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    color: #06332E;
+    -webkit-text-stroke: 0.14em #F6FBF7;
+    paint-order: stroke fill;
+    transition: font-stretch 900ms cubic-bezier(0.7, 0, 0.2, 1), font-size 900ms cubic-bezier(0.7, 0, 0.2, 1);
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -254,6 +377,6 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }

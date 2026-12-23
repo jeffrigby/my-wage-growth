@@ -3,9 +3,9 @@ import { WageAnswer } from '../components/calculator/WageAnswer';
 import { WageEntriesTable } from '../components/calculator/WageEntriesTable';
 import { WageEntryModal } from '../components/calculator/WageEntryModal';
 
-export const HomePage: React.FC = () => (
+export const CalculatorPage: React.FC = () => (
   <>
-    <title>Real Wage Growth</title>
+    <title>Calculator | Real Wage Growth</title>
     <div className="space-y-14">
       <WageAnswer />
       <WageEntriesTable />
