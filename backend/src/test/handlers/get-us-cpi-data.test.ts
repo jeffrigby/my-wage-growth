@@ -80,6 +80,8 @@ describe('get-us-cpi-data handler - unit tests', () => {
         Bucket: 'test-bucket',
         Key: 'cpi/processed/us/CPI_U_ALL.json',
         Body: expect.stringContaining('2023-01'),
+        ContentType: 'application/json',
+        CacheControl: 'max-age=0, s-maxage=86400',
       });
     });
 

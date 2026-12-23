@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { CPIDataState, CPIData, Country, CPIDateRange } from '../../types';
 import { API_CONFIG, CPI_SERIES_MAPPING } from '../../constants';
 
@@ -11,10 +11,9 @@ const initialState: CPIDataState = {
     ca: null,
     uk: null
   },
-  loading: false,
+  loading: { US: false, CA: false, UK: false },
   error: null,
-  errorCountry: null,
-  lastFetch: null
+  errorCountry: null
 };
 
 // Helper function to calculate date range from CPI data
@@ -46,9 +45,6 @@ export const fetchCPIData = createAsyncThunk(
 
       const response = await fetch(url, {
         signal: controller.signal,
-        // The files carry no Cache-Control header, so by default a browser may reuse an old
-        // copy for weeks. 'no-cache' asks the server first and gets a 304 if nothing changed.
-        cache: 'no-cache',
         headers: { 'Accept': 'application/json' }
       });
       
@@ -79,96 +75,41 @@ export const fetchCPIData = createAsyncThunk(
   }
 );
 
-// Async thunk for fetching multiple countries at once
-export const fetchAllCPIData = createAsyncThunk(
-  'cpi/fetchAllCPIData',
-  async (_, { dispatch }) => {
-    const countries: Country[] = ['US', 'CA', 'UK'];
-    const promises = countries.map(country => dispatch(fetchCPIData({ country })));
-    await Promise.allSettled(promises);
-  }
-);
-
 const cpiSlice = createSlice({
   name: 'cpi',
   initialState,
   reducers: {
     clearError: (state) => {
       state.error = null;
-    },
-    
-    setCPIData: (state, action: PayloadAction<{ country: Country; data: CPIData }>) => {
-      const { country, data } = action.payload;
-      const countryKey = country.toLowerCase() as 'us' | 'ca' | 'uk';
-      state[countryKey] = data;
-      state.dateRanges[countryKey] = calculateDateRange(data);
-    },
-    
-    clearCPIData: (state, action: PayloadAction<Country>) => {
-      const countryKey = action.payload.toLowerCase() as 'us' | 'ca' | 'uk';
-      state[countryKey] = null;
-      state.dateRanges[countryKey] = null;
-    },
-    
-    clearAllCPIData: (state) => {
-      state.us = null;
-      state.ca = null;
-      state.uk = null;
-      state.dateRanges = {
-        us: null,
-        ca: null,
-        uk: null
-      };
-      state.error = null;
-      state.lastFetch = null;
     }
   },
   
   extraReducers: (builder) => {
     builder
-      // Individual country fetch
-      .addCase(fetchCPIData.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchCPIData.pending, (state, action) => {
+        state.loading[action.meta.arg.country] = true;
         state.error = null;
       })
       .addCase(fetchCPIData.fulfilled, (state, action) => {
         const { country, data } = action.payload;
         const countryKey = country.toLowerCase() as 'us' | 'ca' | 'uk';
         
-        state.loading = false;
+        state.loading[country] = false;
         state[countryKey] = data;
         state.dateRanges[countryKey] = calculateDateRange(data);
-        state.lastFetch = new Date().toISOString();
-        state.error = null;
+        // Another country's load may have failed in the meantime: keep that error
+        if (state.errorCountry === country) state.error = null;
       })
       .addCase(fetchCPIData.rejected, (state, action) => {
-        state.loading = false;
+        const { country } = action.meta.arg;
+        state.loading[country] = false;
         state.error = action.payload as string || 'Failed to fetch CPI data';
-        state.errorCountry = action.meta.arg.country;
-      })
-      
-      // All countries fetch
-      .addCase(fetchAllCPIData.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(fetchAllCPIData.fulfilled, (state) => {
-        state.loading = false;
-        state.lastFetch = new Date().toISOString();
-      })
-      .addCase(fetchAllCPIData.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error.message || 'Failed to fetch CPI data';
+        state.errorCountry = country;
       });
   }
 });
 
-export const {
-  clearError,
-  setCPIData,
-  clearCPIData,
-  clearAllCPIData
-} = cpiSlice.actions;
+export const { clearError } = cpiSlice.actions;
 
 // Selectors
 export const selectCPIDataByCountry = (state: { cpiData: CPIDataState }, country: Country) => {
@@ -181,23 +122,10 @@ export const selectCPIDateRangeByCountry = (state: { cpiData: CPIDataState }, co
   return state.cpiData.dateRanges[countryKey];
 };
 
-export const selectLatestCPIDate = (state: { cpiData: CPIDataState }, country: Country) => {
-  const cpiData = selectCPIDataByCountry(state, country);
-  if (!cpiData) return null;
-  
-  const months = Object.keys(cpiData.months).sort();
-  return months.length > 0 ? months[months.length - 1] : null;
-};
+export const selectCPILoading = (state: { cpiData: CPIDataState }, country: Country) => state.cpiData.loading[country];
 
-export const selectCPIValue = (state: { cpiData: CPIDataState }, country: Country, monthKey: string) => {
-  const cpiData = selectCPIDataByCountry(state, country);
-  return cpiData?.months[monthKey] || null;
-};
-
-export const selectCPILoading = (state: { cpiData: CPIDataState }) => state.cpiData.loading;
 /** The last failed load, if it was for this country. */
 export const selectCPIError = (state: { cpiData: CPIDataState }, country: Country) =>
   state.cpiData.errorCountry === country ? state.cpiData.error : null;
-export const selectLastFetch = (state: { cpiData: CPIDataState }) => state.cpiData.lastFetch;
 
 export { cpiSlice };

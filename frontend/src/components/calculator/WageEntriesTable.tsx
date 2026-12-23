@@ -34,7 +34,7 @@ export const WageEntriesTable: React.FC = () => {
   const calculationType = useAppSelector(state => state.wageEntries.tableSettings.cpiCalculationType);
   const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
   const cpiDateRange = useAppSelector(state => selectCPIDateRangeByCountry(state, country));
-  const cpiLoading = useAppSelector(selectCPILoading);
+  const cpiLoading = useAppSelector(state => selectCPILoading(state, country));
   const isWide = useMediaQuery('(min-width: 768px)');
 
   const [expandedId, setExpandedId] = useState<string | null>(null);

@@ -385,6 +385,10 @@ export async function saveProcessedCpiData<T>(
       Bucket: WAGE_GROWTH_BUCKET,
       Key: s3Key,
       Body: JSON.stringify(simplifiedSeriesData),
+      ContentType: 'application/json',
+      // Browsers check for a new version on every load. CloudFront keeps its copy for a day,
+      // or until the refresh clears it.
+      CacheControl: 'max-age=0, s-maxage=86400',
     });
   }
 

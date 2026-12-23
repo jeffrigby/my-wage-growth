@@ -105,6 +105,12 @@ describe('get-uk-cpi-data handler - unit tests', () => {
       const processedCall = s3Calls.find((call) => call[0].Key?.includes('cpi/processed/uk/'));
       expect(processedCall).toBeTruthy();
       expect(processedCall?.[0].Key).toBe('cpi/processed/uk/CPI_UK_ALL.json');
+
+      // Without these a browser may reuse an old copy for weeks, and CloudFront won't compress it
+      expect(processedCall?.[0]).toMatchObject({
+        ContentType: 'application/json',
+        CacheControl: 'max-age=0, s-maxage=86400',
+      });
     });
 
     it('should handle empty observations gracefully', async () => {
