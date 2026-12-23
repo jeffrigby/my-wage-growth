@@ -9,12 +9,14 @@ import {
   parseCSV,
   checkEntryModeConflict,
   convertToWageEntries,
+  mergeYears,
   generateTemplateCSV,
   downloadCSV,
   type ParseResult,
   type ParsedRow
 } from '../../utils/csvParser';
 import { formatMoney } from '../../utils/format';
+import { describeYears } from '../../utils/payYears';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -38,10 +40,15 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
     : null;
 
   const remainingSlots = VALIDATION.MAX_ENTRIES - entries.length;
-  const importableCount = parseResult
-    ? Math.min(parseResult.validCount, remainingSlots)
-    : 0;
-  const wouldExceedLimit = parseResult && parseResult.validCount > remainingSlots;
+  const mode = parseResult?.detectedMode;
+  const converted = parseResult && !modeConflict && (mode === 'annual' || mode === 'paycheck')
+    ? convertToWageEntries(parseResult.rows, mode)
+    : [];
+  const { entries: toImport, skipped, combined } = mode === 'annual'
+    ? mergeYears(converted, entries)
+    : { entries: converted, skipped: [], combined: [] };
+  const importableCount = Math.min(toImport.length, remainingSlots);
+  const wouldExceedLimit = toImport.length > remainingSlots;
 
   const handleFile = useCallback((file: File) => {
     setFileName(file.name);
@@ -100,30 +107,14 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
   };
 
   const handleImport = () => {
-    if (!parseResult || modeConflict || parseResult.detectedMode === 'mixed') {
-      return;
+    if (importableCount === 0 || (mode !== 'annual' && mode !== 'paycheck')) return;
+
+    if (!hasExistingEntries) {
+      dispatch(setEntryMode(mode));
     }
-
-    const detectedMode = parseResult.detectedMode as 'annual' | 'paycheck';
-
-    try {
-      const entriesToImport = convertToWageEntries(parseResult.rows, detectedMode);
-
-      // Limit to remaining slots
-      const limitedEntries = entriesToImport.slice(0, remainingSlots);
-
-      // Set entry mode if no existing entries
-      if (!hasExistingEntries) {
-        dispatch(setEntryMode(detectedMode));
-      }
-
-      dispatch(importEntries(limitedEntries));
-
-      toast.success(`Imported ${limitedEntries.length} wage ${limitedEntries.length === 1 ? 'entry' : 'entries'}`);
-      handleClose();
-    } catch {
-      toast.error('Failed to import entries');
-    }
+    dispatch(importEntries(toImport.slice(0, remainingSlots)));
+    toast.success(`Imported ${countLabel}`);
+    handleClose();
   };
 
   const handleClose = () => {
@@ -144,11 +135,14 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
     }
   };
 
+  const isSkipped = (row: ParsedRow) => row.isValid && skipped.includes(parseInt(row.date));
+  const unit = mode === 'annual' ? 'year' : 'paycheck';
+  const countLabel = `${importableCount} ${unit}${importableCount === 1 ? '' : 's'}`;
   const formatAmount = (amount: number) => formatMoney(amount, country, Number.isInteger(amount) ? 0 : 2);
 
   const getModeLabel = (mode: 'annual' | 'paycheck' | 'mixed' | null) => {
-    if (mode === 'annual') return 'Annual salary entries';
-    if (mode === 'paycheck') return 'Paycheck entries';
+    if (mode === 'annual') return 'Yearly pay';
+    if (mode === 'paycheck') return 'Paychecks';
     if (mode === 'mixed') return 'Mixed date formats (invalid)';
     return 'Unknown';
   };
@@ -162,29 +156,31 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
     >
       <div className="px-6 pt-4 pb-6 space-y-5">
         {/* Template Downloads */}
-        <div className="space-y-2">
-          <p className="text-sm text-secondary">
-            Download a template to see the expected format:
-          </p>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              onClick={() => handleDownloadTemplate('annual')}
-              className="btn-secondary"
-            >
-              <Icon name="download" />
-              Annual template
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownloadTemplate('paycheck')}
-              className="btn-secondary"
-            >
-              <Icon name="download" />
-              Paycheck template
-            </button>
+        {!parseResult && (
+          <div className="space-y-2">
+            <p className="text-sm text-secondary">
+              Download a template to see the expected format:
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate('annual')}
+                className="btn-secondary"
+              >
+                <Icon name="download" />
+                Annual template
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate('paycheck')}
+                className="btn-secondary"
+              >
+                <Icon name="download" />
+                Paycheck template
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* File Upload Zone */}
         {!parseResult ? (
@@ -279,6 +275,18 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
               </div>
             )}
 
+            {/* How repeated years are handled */}
+            {(skipped.length > 0 || combined.length > 0) && (
+              <div className="space-y-1 rounded-lg bg-subtle p-3 text-sm">
+                {skipped.length > 0 && (
+                  <p>You already have pay for {describeYears(skipped)}, so {skipped.length === 1 ? 'that year is' : 'those years are'} skipped.</p>
+                )}
+                {combined.length > 0 && (
+                  <p>{describeYears(combined)} {combined.length === 1 ? 'has' : 'have'} more than one row. The amounts are added together.</p>
+                )}
+              </div>
+            )}
+
             {/* Preview Table */}
             {parseResult.rows.length > 0 && (
               <div className="border border-border rounded-lg overflow-hidden">
@@ -301,7 +309,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
                         <tr
                           key={row.rowNumber}
                           className={`border-t border-border ${
-                            !row.isValid ? 'bg-error/5' : ''
+                            !row.isValid ? 'bg-error/5' : isSkipped(row) ? 'text-muted' : ''
                           }`}
                         >
                           <td className="px-2 py-2 text-muted">{row.rowNumber}</td>
@@ -318,7 +326,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
                             {row.label || '-'}
                           </td>
                           <td className="px-2 py-2 text-center">
-                            {row.isValid ? (
+                            {isSkipped(row) ? 'Skipped' : row.isValid ? (
                               <span className="inline-flex items-center text-positive">
                                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
@@ -369,14 +377,10 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({ isOpen, onClose 
               <button
                 type="button"
                 onClick={handleImport}
-                disabled={
-                  importableCount === 0 ||
-                  !!modeConflict ||
-                  parseResult.detectedMode === 'mixed'
-                }
+                disabled={importableCount === 0}
                 className="flex-1 btn-primary px-3 py-2.5"
               >
-                Import {importableCount} {importableCount === 1 ? 'entry' : 'entries'}
+                {importableCount === 0 ? 'Nothing to import' : `Import ${countLabel}`}
               </button>
               <button
                 type="button"

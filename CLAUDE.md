@@ -209,6 +209,7 @@ frontend/src/
 │   ├── landing.ts                  # Landing page results and note shape
 │   ├── guilloche.ts                # Banknote engraving, drawn on canvas
 │   ├── csvParser.ts                # CSV parsing with validation
+│   ├── payYears.ts                 # Next year to add, and year ranges in words
 │   └── dates.ts                    # Calendar-day date parsing and comparison
 └── constants/       # App constants
 ```
@@ -307,6 +308,7 @@ Pay is drawn as a banknote, and inflation cuts it:
 - **Tables**: Expandable row drawers instead of dedicated action columns (saves space)
 - **Tooltips**: Use Radix UI tooltips for explanatory content (accessible, well-positioned)
 - **Modals**: Full-featured modal editing (no inline quick-edit to reduce complexity)
+- **Adding pay**: The window stays open and moves to the next missing year. A year has one entry: a second W-2 for it is added to the total, never saved as its own row
 - **Terminology**: Use parallel language (Gain/Loss, Real Gain/Loss) for clarity
 - **Help**: Context-aware help that adapts to country and entry mode
 

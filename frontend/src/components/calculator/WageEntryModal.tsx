@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import { NumericFormat } from 'react-number-format';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { addWageEntry, updateWageEntry, setEntryMode, selectIsEntryModeLocked } from '../../store/slices/wageEntriesSlice';
 import { closeWageEntryModal } from '../../store/slices/uiSlice';
@@ -10,6 +11,7 @@ import { COUNTRIES, VALIDATION, ERROR_MESSAGES, DATE_FORMATS, SUCCESS_MESSAGES, 
 import { annualizeAmount, isAnnual } from '../../utils/inflationCalculator';
 import { parseDateOnly } from '../../utils/dates';
 import { formatMoney } from '../../utils/format';
+import { describeYears, suggestNextYear } from '../../utils/payYears';
 import type { EntryMode, PayFrequency } from '../../types';
 
 export const WageEntryModal: React.FC = () => {
@@ -32,6 +34,21 @@ export const WageEntryModal: React.FC = () => {
   const [label, setLabel] = useState('');
   const [payFrequency, setPayFrequency] = useState<PayFrequency>(DEFAULT_PAY_FREQUENCY);
   const [errors, setErrors] = useState<{ date?: string; amount?: string }>({});
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+
+  const money = (value: number) => formatMoney(value, country);
+  const isAnnualMode = entryMode === 'annual';
+  const latestYear = dateRange?.maxYear ?? VALIDATION.MAX_YEAR;
+  const yearsEntered = entries.filter(isAnnual).map(e => parseInt(e.date));
+  const amountNum = parseFloat(amount);
+
+  // A second W-2 for the same year belongs in that year's total, not in a row of its own
+  const sameYear = isAnnualMode && date.length === 4
+    ? entries.find(e => isAnnual(e) && e.id !== editingId && e.date.startsWith(date))
+    : undefined;
+  const combined = sameYear && amountNum > 0 ? Math.round((sameYear.amount + amountNum) * 100) / 100 : null;
 
   // Sync form fields from the entry being edited (or reset for a new entry) each
   // time the modal opens. Done during render with a change guard rather than in an
@@ -52,7 +69,7 @@ export const WageEntryModal: React.FC = () => {
         setPayFrequency(editingEntry.payFrequency ?? DEFAULT_PAY_FREQUENCY);
       } else {
         setLocalEntryMode(globalEntryMode);
-        setDate('');
+        setDate(globalEntryMode === 'annual' ? `${suggestNextYear(yearsEntered, latestYear) ?? ''}` : '');
         setAmount('');
         setLabel('');
         // Default to the most recent existing paycheck entry's frequency (YYYY-MM-DD dates
@@ -66,6 +83,7 @@ export const WageEntryModal: React.FC = () => {
         setPayFrequency(mostRecent?.payFrequency ?? DEFAULT_PAY_FREQUENCY);
       }
       setErrors({});
+      setLastAdded(null);
     }
   }
 
@@ -82,8 +100,12 @@ export const WageEntryModal: React.FC = () => {
       const year = entryMode === 'annual' ? parseInt(date) : parseDateOnly(date).getFullYear();
 
       // Unreadable dates must never be saved: the table can't render them
-      if (isNaN(year) || year > 9999) {
+      if (isNaN(year) || year < 1000 || year > 9999) {
         newErrors.date = 'Enter a four-digit year';
+      } else if (year > VALIDATION.MAX_YEAR + 1) {
+        newErrors.date = `Enter ${VALIDATION.MAX_YEAR + 1} or earlier`;
+      } else if (editingEntry && sameYear) {
+        newErrors.date = `You already have pay for ${year}`;
       } else if (dateRange) {
         if (year < dateRange.minYear) {
           newErrors.date = `CPI data available from ${dateRange.minYear}`;
@@ -100,7 +122,6 @@ export const WageEntryModal: React.FC = () => {
       }
     }
 
-    const amountNum = parseFloat(amount);
     if (!amount || isNaN(amountNum)) {
       newErrors.amount = 'Required';
     } else if (amountNum < VALIDATION.MIN_WAGE_AMOUNT) {
@@ -113,16 +134,15 @@ export const WageEntryModal: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  /** Save the form. Adding can keep the window open, ready for the next year or paycheck. */
+  const save = ({ keepOpen = false, replace = false } = {}) => {
     if (!validateForm()) return;
 
     const entryData = {
-      date: entryMode === 'annual' ? `${parseInt(date)}-01-01` : date,
-      amount: parseFloat(amount),
+      date: isAnnualMode ? `${parseInt(date)}-01-01` : date,
+      amount: amountNum,
       label: label.trim() || undefined,
-      ...(entryMode === 'paycheck' && { payFrequency })
+      ...(!isAnnualMode && { payFrequency })
     };
 
     if (entryMode !== globalEntryMode) {
@@ -131,13 +151,35 @@ export const WageEntryModal: React.FC = () => {
 
     if (editingEntry) {
       dispatch(updateWageEntry({ id: editingEntry.id, updates: entryData }));
-      toast.success(SUCCESS_MESSAGES.ENTRY_UPDATED);
+    } else if (sameYear) {
+      dispatch(updateWageEntry({
+        id: sameYear.id,
+        updates: { amount: replace ? amountNum : combined!, label: entryData.label ?? sameYear.label }
+      }));
     } else {
       dispatch(addWageEntry(entryData));
-      toast.success(SUCCESS_MESSAGES.ENTRY_ADDED);
     }
 
-    handleClose();
+    if (!keepOpen) {
+      toast.success(editingEntry || sameYear ? SUCCESS_MESSAGES.ENTRY_UPDATED : SUCCESS_MESSAGES.ENTRY_ADDED);
+      handleClose();
+      return;
+    }
+
+    const total = sameYear && !replace ? combined! : amountNum;
+    setLastAdded(isAnnualMode
+      ? `${date} saved: ${money(total)}.`
+      : `${format(parseDateOnly(date), DATE_FORMATS.DISPLAY)} saved: ${money(amountNum)}.`);
+    const nextYear = isAnnualMode ? suggestNextYear([...yearsEntered, parseInt(date)], latestYear, parseInt(date)) : null;
+    setDate(nextYear ? `${nextYear}` : '');
+    setAmount('');
+    setLabel('');
+    (nextYear ? amountRef : dateRef).current?.focus();
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save({ keepOpen: !editingEntry });
   };
 
   const handleEntryModeChange = (mode: EntryMode) => {
@@ -146,72 +188,81 @@ export const WageEntryModal: React.FC = () => {
     setErrors({});
   };
 
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Strip commas from pasted values (e.g., "1,234.56" -> "1234.56")
-    const sanitized = e.target.value.replace(/,/g, '');
-    setAmount(sanitized);
-  };
-
-  const parsedAmount = parseFloat(amount);
   const annualizedPreview =
-    entryMode === 'paycheck' && Number.isFinite(parsedAmount) && parsedAmount > 0
-      ? annualizeAmount(parsedAmount, payFrequency)
+    entryMode === 'paycheck' && amountNum > 0
+      ? annualizeAmount(amountNum, payFrequency)
       : null;
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title={editingEntry ? 'Edit entry' : 'Add entry'}
+      title={`${editingEntry ? 'Edit' : 'Add'} ${isAnnualMode ? 'a year of pay' : 'a paycheck'}`}
     >
       <form onSubmit={handleSubmit} className="px-6 pt-4 pb-6 space-y-5">
-        {/* Entry Mode */}
-        <div className="space-y-2">
-          <p id="entry-type-label" className="text-sm font-medium text-secondary">Type</p>
-          <div role="group" aria-labelledby="entry-type-label" className="grid grid-cols-2 gap-2">
-            {(['annual', 'paycheck'] as const).map(mode => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => !entryModeLocked && handleEntryModeChange(mode)}
-                disabled={entryModeLocked}
-                aria-pressed={entryMode === mode}
-                className={`p-3 rounded-md border text-sm font-medium transition-all ${
-                  entryModeLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                } ${
-                  entryMode === mode
-                    ? 'border-primary bg-primary-light text-primary'
-                    : 'border-border hover:border-muted'
-                }`}
-              >
-                {mode === 'annual' ? 'Annual salary' : 'Paycheck'}
-              </button>
-            ))}
+        {!editingEntry && entries.length > 0 && (
+          <p className="text-sm text-secondary" aria-live="polite">
+            {lastAdded && <strong className="block font-semibold text-ink">{lastAdded}</strong>}
+            {isAnnualMode
+              ? `Years so far: ${describeYears(yearsEntered)}`
+              : `${entries.length} ${entries.length === 1 ? 'paycheck' : 'paychecks'} so far`}
+          </p>
+        )}
+
+        {/* Entry mode, until the first entry settles it */}
+        {!entryModeLocked && (
+          <div className="space-y-2">
+            <p id="entry-type-label" className="text-sm font-medium text-secondary">What do you have?</p>
+            <div role="group" aria-labelledby="entry-type-label" className="grid grid-cols-2 gap-2">
+              {(['annual', 'paycheck'] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => handleEntryModeChange(mode)}
+                  aria-pressed={entryMode === mode}
+                  className={`p-3 rounded-md border text-sm font-medium transition-all ${
+                    entryMode === mode
+                      ? 'border-primary bg-primary-light text-primary'
+                      : 'border-border hover:border-muted'
+                  }`}
+                >
+                  {mode === 'annual' ? 'Yearly pay' : 'Paychecks'}
+                </button>
+              ))}
+            </div>
           </div>
-          {entryModeLocked && (
-            <p className="text-xs text-muted">
-              All entries must use the same type. Clear existing entries to switch.
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Date */}
         <div className="space-y-1.5">
           <label htmlFor="date" className="text-sm font-medium text-secondary">
             {entryMode === 'annual' ? 'Year' : 'Date'}
           </label>
-          <input
-            id="date"
-            type={entryMode === 'annual' ? 'number' : 'date'}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-invalid={!!errors.date}
-            placeholder={entryMode === 'annual' ? 'YYYY' : ''}
-            min={entryMode === 'annual'
-              ? (dateRange?.minYear || VALIDATION.MIN_YEAR)
-              : dateRange ? `${dateRange.minDate}-01` : undefined
-            }
-          />
+          {isAnnualMode ? (
+            <input
+              id="date"
+              ref={dateRef}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              value={date}
+              onChange={(e) => setDate(e.target.value.replace(/\D/g, ''))}
+              onFocus={(e) => e.target.select()}
+              aria-invalid={!!errors.date}
+              placeholder="YYYY"
+            />
+          ) : (
+            <input
+              id="date"
+              ref={dateRef}
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              aria-invalid={!!errors.date}
+              min={dateRange ? `${dateRange.minDate}-01` : undefined}
+            />
+          )}
           {errors.date && (
             <p className="text-xs text-error">{errors.date}</p>
           )}
@@ -220,34 +271,45 @@ export const WageEntryModal: React.FC = () => {
         {/* Amount */}
         <div className="space-y-1.5">
           <label htmlFor="amount" className="text-sm font-medium text-secondary">
-            Amount ({countryInfo.currencySymbol})
+            Gross pay{isAnnualMode && ' for the year'}
           </label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
               {countryInfo.currencySymbol}
             </span>
-            <input
+            <NumericFormat
               id="amount"
-              type="text"
+              getInputRef={amountRef}
               inputMode="decimal"
+              autoComplete="off"
+              thousandSeparator
+              decimalScale={2}
+              allowNegative={false}
               value={amount}
-              onChange={handleAmountChange}
+              onValueChange={({ value }) => setAmount(value)}
+              data-autofocus={date ? '' : undefined}
               aria-invalid={!!errors.amount}
-              className="pl-10"
+              className={countryInfo.currencySymbol.length > 1 ? 'pl-16' : 'pl-10'}
               placeholder="0"
             />
           </div>
           {errors.amount && (
             <p className="text-xs text-error">{errors.amount}</p>
           )}
+          {sameYear && !editingEntry && (
+            <p className="text-sm text-warning">
+              {date} already has {money(sameYear.amount)}.{' '}
+              {combined ? `Added together, that makes ${money(combined)}.` : 'If you had a second job, enter its pay to add it.'}
+            </p>
+          )}
           <div className="text-xs text-muted">
             <p>
               {entryMode === 'annual' ? (
                 <>
-                  Enter your total pre-tax annual earnings including base salary, bonuses, and other compensation.{' '}
-                  {country === 'US' && 'Find this on your W-2 (Box 5) or year-end pay stub.'}
-                  {country === 'CA' && 'Find this on your T4 slip (Box 14) or year-end pay stub.'}
-                  {country === 'UK' && 'Find this on your P60 or year-end payslip.'}
+                  Everything you were paid before tax, including bonuses.{' '}
+                  {country === 'US' && 'On a W-2, use “Gross Pay” if it’s printed there, or Box 5 if not.'}
+                  {country === 'CA' && 'On a T4 slip, use Box 14.'}
+                  {country === 'UK' && 'On a P60, use the total for the year.'}
                 </>
               ) : (
                 <>
@@ -318,12 +380,18 @@ export const WageEntryModal: React.FC = () => {
 
         {/* Actions */}
         <div className="flex gap-3 pt-2">
-          <button type="submit" className="flex-1 btn-primary py-2.5">
-            {editingEntry ? 'Save changes' : 'Add entry'}
+          <button type="submit" className="flex-1 btn-primary px-3 py-2.5">
+            {editingEntry ? 'Save changes' : !isAnnualMode ? 'Add paycheck' : `Add ${sameYear ? 'to ' : ''}${date.length === 4 ? date : 'year'}`}
           </button>
-          <button type="button" onClick={handleClose} className="flex-1 btn-secondary py-2.5">
-            Cancel
-          </button>
+          {!editingEntry && amount ? (
+            <button type="button" onClick={() => save({ replace: !!sameYear, keepOpen: !!sameYear })} className="flex-1 btn-secondary px-3 py-2.5">
+              {sameYear ? `Replace ${date}` : 'Add and close'}
+            </button>
+          ) : (
+            <button type="button" onClick={handleClose} className="flex-1 btn-secondary px-3 py-2.5">
+              {lastAdded ? 'Done' : 'Cancel'}
+            </button>
+          )}
         </div>
       </form>
     </Modal>

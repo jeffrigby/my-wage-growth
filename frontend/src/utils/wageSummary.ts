@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import type { CPIData, TableSettings, WageEntry } from '../types';
 import { DATE_FORMATS } from '../constants';
 import { parseDateOnly, toDateOnly } from './dates';
+import { describeYears } from './payYears';
 import {
   adjustToLatestCPI,
   calculateInflationRate,
@@ -66,6 +67,7 @@ export interface WageSummary {
   gapToday: number; // lastPay - neededPay, in the latest month's money
   priceRiseSince: number; // Percent, from the last entry to the latest CPI month
   matchToday: number; // Pay per year with the last entry's buying power now
+  isCurrentYear: boolean; // The last entry is a year whose prices are still coming in
 }
 
 /** Compare the last entry with the first. Null until there are two entries and CPI data. */
@@ -96,6 +98,7 @@ export const getWageSummary = (
     gapToday: (lastPay - neededPay) * toToday,
     priceRiseSince: (toToday - 1) * 100,
     matchToday: lastPay * toToday,
+    isCurrentYear: isAnnual(last) && last.date.slice(0, 4) === latest.date.slice(0, 4) && !latest.date.endsWith('-12'),
   };
 };
 
@@ -125,19 +128,35 @@ export const getHeadline = ({ first, last, realChange }: WageSummary): string =>
 
 /** The numbers behind the headline. */
 export const getExplanation = (summary: WageSummary, money: (amount: number) => string): string => {
-  const { lastPay, neededPay, realChange, gapToday } = summary;
+  const { lastPay, neededPay, realChange, gapToday, isCurrentYear } = summary;
   const start = `You earned ${money(lastPay)} a year. Keeping up with prices took ${money(neededPay)}`;
 
   return isFlat(realChange)
     ? `${start}, almost exactly what you earned.`
-    : `${start}, so you were ${money(Math.abs(lastPay - neededPay))} a year ${realChange > 0 ? 'ahead' : 'behind'}. In today’s money that is ${money(Math.abs(gapToday))}.`;
+    : `${start}, so you were ${money(Math.abs(lastPay - neededPay))} a year ${realChange > 0 ? 'ahead' : 'behind'}.${isCurrentYear ? '' : ` In today’s money that is ${money(Math.abs(gapToday))}.`}`;
 };
 
 /** What prices have done since the last entry, or null when there is nothing to add. */
 export const getSinceThen = (summary: WageSummary, money: (amount: number) => string): string | null =>
-  summary.priceRiseSince < 0.5
+  summary.priceRiseSince < 0.5 || summary.isCurrentYear
     ? null
     : `Prices have risen another ${summary.priceRiseSince.toFixed(1)}% since then. Matching that pay now takes ${money(summary.matchToday)}.`;
+
+/** The years prices outran pay, for three or more yearly entries. Null when there is nothing to say. */
+export const getHardYears = (metrics: EntryMetrics[]): string | null => {
+  const compared = metrics.filter(m => m.realChange !== null);
+  if (compared.length < 2 || !compared.every(m => isAnnual(m.entry))) return null;
+
+  const behind = compared.filter(m => m.realChange! < 0 && !isFlat(m.realChange!));
+  if (behind.length === 0) return 'Your pay kept up with prices the whole way.';
+
+  const yearOf = (m: EntryMetrics) => parseDateOnly(m.entry.date).getFullYear();
+  const worst = behind.reduce((a, b) => (b.realChange! < a.realChange! ? b : a));
+  const loss = `${Math.abs(worst.realChange!).toFixed(1)}% of its buying power`;
+  return behind.length === 1
+    ? `Prices outran your pay once, in ${yearOf(worst)}, when it lost ${loss}.`
+    : `Prices outran your pay in ${describeYears(behind.map(yearOf))}. The worst was ${yearOf(worst)}, when it lost ${loss}.`;
+};
 
 export interface ChartPoint {
   time: number;

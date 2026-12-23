@@ -21,8 +21,8 @@ const SOURCES: Record<Country, { yearly: Source[]; paycheck: Source }> = {
     yearly: [
       {
         name: 'W-2',
-        where: 'Box 5, Medicare wages',
-        note: 'Box 5 includes your 401(k) contributions, which Box 1 leaves out. Box 3 stops at the yearly Social Security limit, so it is too low for higher earners. Health premiums and HSA contributions taken from your paycheck are usually missing from all three.',
+        where: '“Gross Pay” if it’s printed, otherwise Box 5',
+        note: 'Many payroll companies print a Gross Pay line beside or below the boxes. It is the best figure, because it includes everything. Box 5 (Medicare wages) includes your 401(k) contributions but usually leaves out health premiums and HSA contributions, so it can drop in a year when your pay went up. Boxes 1 and 3 leave out more.',
       },
       {
         name: 'Form 1040',
