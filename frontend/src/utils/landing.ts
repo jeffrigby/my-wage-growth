@@ -46,6 +46,54 @@ export const getVerdict = ({ first, lastPay, realChange }: WageSummary): [paper:
   return [paper, `${withArticle(Math.abs(realChange))} ${realChange < 0 ? 'pay cut.' : 'raise after prices.'}`];
 };
 
+export interface PayAnswer {
+  question: string;
+  answer: string;
+  why: string;
+  tone?: 'behind' | 'ahead';
+}
+
+/** The three things to know before talking about pay, each as a question with a plain answer. */
+export const getPayAnswers = (
+  { first, lastPay, neededPay, realChange }: WageSummary,
+  year: number,
+  money: (amount: number) => string
+): PayAnswer[] => {
+  const prices = Math.round((neededPay / first.amount - 1) * 100);
+  const raise = Math.round((lastPay / first.amount - 1) * 100);
+  const [result, isMore, tone]: [string, string, PayAnswer['tone']] = isFlat(realChange)
+    ? ['so you’re about even', 'It buys the same', undefined]
+    : realChange < 0
+      ? ['so you fell behind', 'No, it buys less', 'behind']
+      : ['so you came out ahead', 'Yes, it buys more', 'ahead'];
+  const paper = raise === 0 ? 'Your pay stayed the same' : `Your pay ${raise > 0 && tone === 'behind' ? 'only ' : ''}went ${raise > 0 ? 'up' : 'down'} ${Math.abs(raise)}%`;
+
+  return [
+    {
+      question: `How much have prices gone up since ${year}?`,
+      answer: `${prices}%`,
+      why: `${paper}, ${result}.`,
+    },
+    {
+      question: `Is ${money(lastPay)} now better than ${money(first.amount)} then?`,
+      answer: isMore,
+      why: `${money(lastPay)} today buys what ${money((lastPay * first.amount) / neededPay)} did in ${year}. Check a job offer the same way.`,
+      tone,
+    },
+    tone === 'ahead'
+      ? {
+          question: 'What should I ask for next?',
+          answer: `More than ${money(lastPay)}`,
+          why: `Keeping up only took ${money(neededPay)}, and you’re already past it.`,
+        }
+      : {
+          question: 'What should I ask for next?',
+          answer: `More than ${money(neededPay)}`,
+          why: `That much only buys what ${money(first.amount)} did in ${year}. Anything above it is a real raise.`,
+        },
+  ];
+};
+
 export interface MoneyLeft {
   year: number;
   left: number; // What 100 from the first year still buys

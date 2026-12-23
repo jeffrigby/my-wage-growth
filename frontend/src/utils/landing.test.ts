@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CPIData } from '../types';
 import { sampleCurve } from './guilloche';
-import { comparePay, getExamplePay, getLengthAt, getMoneyLeft, getNoteShape, getPriceCurve, getVerdict, PAY_EXAMPLES } from './landing';
+import { comparePay, getExamplePay, getLengthAt, getMoneyLeft, getNoteShape, getPayAnswers, getPriceCurve, getVerdict, PAY_EXAMPLES } from './landing';
 
 // Prices: 100 in 2020, 110 in 2021, then 125 for the first months of 2022
 const months: Record<string, number> = { '2022-01': 125, '2022-02': 125 };
@@ -45,6 +45,33 @@ describe('getVerdict', () => {
     expect(verdict(50000, 109000)[0]).toBe('A 118% raise.');
     expect(verdict(1000, 12000)[0]).toBe('A 1,100% raise.');
     expect(verdict(1000, 111000)[0]).toBe('An 11,000% raise.');
+  });
+});
+
+describe('getPayAnswers', () => {
+  const answers = (newPay: number) =>
+    getPayAnswers(comparePay(50000, 2020, newPay, cpi)!, 2020, amount => `$${Math.round(amount)}`);
+
+  it('says how far behind the pay is and what to ask for', () => {
+    const [prices, worth, ask] = answers(55000);
+    expect(prices).toMatchObject({ answer: '25%', why: 'Your pay only went up 10%, so you fell behind.' });
+    expect(worth).toMatchObject({ answer: 'No, it buys less', tone: 'behind' });
+    expect(worth.why).toContain('$55000 today buys what $44000 did in 2020.');
+    expect(ask.answer).toBe('More than $62500');
+  });
+
+  it('asks for more than the present pay when it is already ahead', () => {
+    const [prices, worth, ask] = answers(75000);
+    expect(prices.why).toBe('Your pay went up 50%, so you came out ahead.');
+    expect(worth).toMatchObject({ answer: 'Yes, it buys more', tone: 'ahead' });
+    expect(ask).toMatchObject({ answer: 'More than $75000' });
+    expect(ask.why).toContain('$62500');
+  });
+
+  it('handles pay that kept pace, stood still or fell', () => {
+    expect(answers(62500)[1].answer).toBe('It buys the same');
+    expect(answers(50000)[0].why).toBe('Your pay stayed the same, so you fell behind.');
+    expect(answers(40000)[0].why).toBe('Your pay went down 20%, so you fell behind.');
   });
 });
 
