@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import NumberFlow from '@number-flow/react';
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { COUNTRIES, VALIDATION } from '../../constants';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSize } from '../../hooks/useSize';
@@ -13,6 +13,18 @@ import { YearSelect } from './PaySentence';
 const CENTS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 // The share of the scroll spent cutting. The rest holds the whole note, then the finished picture.
 const [CUT_START, CUT_END] = [0.04, 0.88];
+
+/**
+ * One year's line, shown once the cut has reached it. Its label also covers the part of the line that
+ * is gone, so it has to appear in the same frame as the sliding cover moves on. React state would be a
+ * frame late, and the whole line would flash.
+ */
+const Strip: React.FC<React.PropsWithChildren<{ index: number; row: MotionValue<number>; className: string; style: React.CSSProperties }>> = ({
+  index, row, className, style, children,
+}) => {
+  const opacity = useTransform(() => (index <= row.get() ? 1 : 0));
+  return <motion.li className={className} style={{ ...style, opacity }}>{children}</motion.li>;
+};
 
 /**
  * One banknote, cut a year at a time to what is left of the money. On a tall enough screen the
@@ -35,7 +47,8 @@ export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = 
   // Which year the cut has reached, counted from the first and including fractions
   const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
   const share = useTransform(scrollYProgress, [CUT_START, CUT_END], [0, 1]);
-  const [cutShare, setCutShare] = useState(0); // For the labels, so it changes once a year, not once a frame
+  const cutRow = useTransform(() => (isPinned ? Math.floor(share.get() * lastRow) : lastRow));
+  const [cutShare, setCutShare] = useState(0); // For the big figure, so it changes once a year, not once a frame
   const row = isPinned ? Math.floor(cutShare * lastRow) : lastRow;
   useMotionValueEvent(share, 'change', latest => {
     if (Math.floor(latest * lastRow) !== row) setCutShare(latest);
@@ -44,7 +57,7 @@ export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = 
   // The note is drawn once and never redrawn. A plain cover slides over the part still being cut,
   // and each finished year has a cover of its own, so scrolling only moves solid shapes.
   const coverX = useTransform(() => `${getLengthAt(strips, share.get() * lastRow)}%`);
-  const coverY = useTransform(() => (Math.floor(share.get() * lastRow) + 1) * rowHeight);
+  const coverY = useTransform(() => (cutRow.get() + 1) * rowHeight);
 
   useEffect(() => {
     if (!width) return;
@@ -90,9 +103,11 @@ export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = 
             )}
             <ol className="tabular-nums" aria-label={`What ${hundred} from ${fromYear} could buy, by year`}>
               {strips.map(({ year, left }, i) => (
-                <li
+                <Strip
                   key={year}
-                  className={`absolute inset-x-0 border-(--band) ${i <= row ? '' : 'opacity-0'} ${i < lastRow ? 'border-b-2' : ''}`}
+                  index={i}
+                  row={cutRow}
+                  className={`absolute inset-x-0 border-(--band) ${i < lastRow ? 'border-b-2' : ''}`}
                   style={{ top: i * rowHeight, height: rowHeight }}
                 >
                   <div
@@ -103,7 +118,7 @@ export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = 
                     <span className={(lastRow - i) % labelEvery === 0 ? 'text-(--band-muted)' : ''}>{year}</span>
                     <span className="font-semibold">{formatMoney(left, country, 2)}</span>
                   </div>
-                </li>
+                </Strip>
               ))}
             </ol>
             {/* The list above has the same figures, so this is only for the eye */}
