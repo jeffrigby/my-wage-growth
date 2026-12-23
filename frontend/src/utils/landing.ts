@@ -154,19 +154,19 @@ export const PAY_EXAMPLES: PayExample[] = [
   {
     id: 'steady',
     name: '3% every year',
-    detail: 'A raise each January, like clockwork.',
+    detail: 'A 3% raise every January.',
     payIn: years => 1.03 ** years,
   },
   {
     id: 'once',
-    name: 'One big raise, then nothing',
-    detail: '20% more after two years, then the same pay since.',
+    name: 'One big raise',
+    detail: '20% more in the third year, then nothing since.',
     payIn: years => (years < 2 ? 1 : 1.2),
   },
   {
     id: 'moved',
     name: 'Changed jobs',
-    detail: 'Small raises, then 20% more at a new employer.',
+    detail: '3% raises, plus one 20% jump at a new job.',
     payIn: years => 1.03 ** (years < 3 ? years : years - 1) * (years < 3 ? 1 : 1.2),
   },
 ];
