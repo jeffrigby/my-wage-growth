@@ -5,7 +5,6 @@ import type { ModalProps } from '../../types';
 import { Icon } from './Icon';
 
 export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, role = 'dialog', children, className = 'max-w-md' }) => {
-  const backdropRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
   // Start on the first field, or on the dialog itself when it has none
@@ -22,11 +21,6 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, role = 'di
     openerRef.current?.focus();
   };
 
-  // Close for the backdrop only: not for its scrollbar, or a toast on top of it
-  const handlePointerDownOutside = (event: Event) => {
-    if (event.target !== backdropRef.current) event.preventDefault();
-  };
-
   return (
     <Dialog.Root open={isOpen} onOpenChange={open => !open && onClose()}>
       <AnimatePresence>
@@ -40,14 +34,21 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, role = 'di
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
               >
-                <div ref={backdropRef} className="flex min-h-full items-center justify-center p-4">
+                {/* Close from here, not from Radix's outside press: that also fires for the scrollbar and for
+                    toasts, and misses a press made before its delayed listener is attached */}
+                <div
+                  className="flex min-h-full items-center justify-center p-4"
+                  onMouseDown={event => {
+                    if (event.target === event.currentTarget) onClose();
+                  }}
+                >
                   <Dialog.Content
                     forceMount
                     role={role}
                     aria-describedby={undefined}
                     onOpenAutoFocus={handleOpenAutoFocus}
                     onCloseAutoFocus={handleCloseAutoFocus}
-                    onPointerDownOutside={handlePointerDownOutside}
+                    onPointerDownOutside={event => event.preventDefault()}
                     className={`w-full rounded-xl border border-border bg-surface shadow-(--shadow) outline-none ${className}`}
                   >
                     <div className="flex items-center justify-between gap-4 px-6 pt-5">
