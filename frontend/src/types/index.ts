@@ -31,10 +31,9 @@ export interface CPIDataState {
     ca: CPIDateRange | null;
     uk: CPIDateRange | null;
   };
-  loading: boolean;
+  loading: Record<Country, boolean>;
   error: string | null;
   errorCountry: Country | null; // Whose load failed
-  lastFetch: string | null;
 }
 
 // Individual wage entry (stored in Redux with serializable dates)

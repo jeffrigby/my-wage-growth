@@ -16,7 +16,7 @@ export const useCPIData = (country: Country) => {
   // Select relevant data from Redux store
   const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
   const dateRange = useAppSelector(state => selectCPIDateRangeByCountry(state, country));
-  const loading = useAppSelector(selectCPILoading);
+  const loading = useAppSelector(state => selectCPILoading(state, country));
   const error = useAppSelector(state => selectCPIError(state, country));
   
   // Fetch CPI data for the country if not already loaded
