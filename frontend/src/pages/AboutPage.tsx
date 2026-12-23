@@ -1,8 +1,23 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { COUNTRIES } from '../constants';
+import { useAppSelector } from '../store';
+import { selectCPIDataByCountry } from '../store/slices/cpiSlice';
+import { formatMoney } from '../utils/format';
+import { getAnnualAverageCPI } from '../utils/inflationCalculator';
+import { comparePay } from '../utils/landing';
+import { describePeriod } from '../utils/wageSummary';
 
-export const AboutPage: React.FC = () => (
+const EXAMPLE = { year: 2020, oldPay: 50000, newPay: 60000 };
+
+export const AboutPage: React.FC = () => {
+  const country = useAppSelector(state => state.wageEntries.country);
+  const cpiData = useAppSelector(state => selectCPIDataByCountry(state, country));
+  const example = comparePay(EXAMPLE.oldPay, EXAMPLE.year, EXAMPLE.newPay, cpiData);
+  const money = (amount: number) => formatMoney(amount, country);
+  const latestYear = example ? describePeriod(example.last) : '';
+
+  return (
   <article className="prose-page">
     <title>About | Real Wage Growth</title>
     <h1>A raise only counts if it beats prices</h1>
@@ -11,21 +26,31 @@ export const AboutPage: React.FC = () => (
       you would have needed to earn to keep up with inflation, and shows you the difference.
     </p>
 
-    <h2>An example</h2>
-    <p>
-      Say you earned $50,000 in 2020 and $55,000 in 2024. That is a 10% raise. Prices in the US rose about 21% over
-      the same years, so you needed $60,607 to buy the same things. Your $55,000 bought about 9% less than your
-      $50,000 did.
-    </p>
+    {example && (
+      <>
+        <h2>An example</h2>
+        <p>
+          Say you earned {money(EXAMPLE.oldPay)} in {EXAMPLE.year} and {money(EXAMPLE.newPay)} in {latestYear}. That is
+          a {((EXAMPLE.newPay / EXAMPLE.oldPay - 1) * 100).toFixed(0)}% raise. Prices
+          rose about {((example.neededPay / EXAMPLE.oldPay - 1) * 100).toFixed(0)}% over the same years, so you needed{' '}
+          {money(example.neededPay)} to buy the same things.
+          Your {money(EXAMPLE.newPay)} bought about {Math.abs(example.realChange).toFixed(0)}% {example.realChange < 0 ? 'less' : 'more'} than
+          your {money(EXAMPLE.oldPay)} did.
+        </p>
+      </>
+    )}
 
     <h2>How it works</h2>
     <p>
       Every month, each country’s statistics office publishes a consumer price index (CPI), which tracks the
       average price of what households buy. Dividing one period’s index by another’s shows how much prices moved:
     </p>
-    <p className="my-5 rounded-md bg-subtle px-5 py-4 text-ink tabular-nums">
-      $50,000 × (313.7 in 2024 ÷ 258.8 in 2020) = $60,607
-    </p>
+    {example && cpiData && (
+      <p className="my-5 rounded-md bg-subtle px-5 py-4 text-ink tabular-nums">
+        {money(EXAMPLE.oldPay)} × ({getAnnualAverageCPI(Number(latestYear), cpiData)?.toFixed(1)} in {latestYear} ÷{' '}
+        {getAnnualAverageCPI(EXAMPLE.year, cpiData)?.toFixed(1)} in {EXAMPLE.year}) = {money(example.neededPay)}
+      </p>
+    )}
     <p>
       Yearly entries use the average index for that year, or December’s if you change the setting. Paychecks use the
       index for their own month, and are converted to yearly pay so different pay schedules compare fairly.
@@ -55,6 +80,7 @@ export const AboutPage: React.FC = () => (
       <dd>They are saved in this browser only. Clearing your browser data deletes them.</dd>
     </dl>
 
-    <Link to="/" className="btn-primary mt-4">Check your pay</Link>
+    <Link to="/calculator" className="btn-primary mt-4">Check your pay</Link>
   </article>
-);
+  );
+};

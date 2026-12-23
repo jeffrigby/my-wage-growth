@@ -461,15 +461,17 @@ export function generateTemplateCSV(mode: 'annual' | 'paycheck'): string {
 2021,52000,Annual raise
 2022,55000,Promotion
 2023,58000,Cost of living adjustment
-2024,62000,Current salary`;
+2024,62000,New job
+2025,64000,Annual raise
+2026,67000,Current salary`;
   }
 
   return `date,amount,label,frequency
-2024-01-15,2500.00,January paycheck,monthly
-2024-02-15,2500.00,February paycheck,monthly
-2024-03-15,2650.00,After raise,monthly
-2024-04-15,2650.00,April paycheck,monthly
-2024-05-15,2650.00,May paycheck,monthly`;
+2026-01-15,2500.00,January paycheck,monthly
+2026-02-15,2500.00,February paycheck,monthly
+2026-03-15,2650.00,After raise,monthly
+2026-04-15,2650.00,April paycheck,monthly
+2026-05-15,2650.00,May paycheck,monthly`;
 }
 
 /**

@@ -492,6 +492,12 @@ interface SharedData {
 - **AppConfig IAM** (commit 951ab1d): Fixed Lambda authorization errors
 - **Vitest v4** (commit bc94366): Upgraded test framework
 
+### Landing Page and Banknote Identity
+- Landing page at `/`; the calculator moved to `/calculator`
+- Two salaries typed in a sentence set how much of the banknote is left, and carry over to the calculator
+- New color and type system across the app, replacing the editorial design
+- Example pay history runs through 2026
+
 ## Future Enhancements (Phase 2+)
 - Interactive charts with Recharts
 - Statistics panel

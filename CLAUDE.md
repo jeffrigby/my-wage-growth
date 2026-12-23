@@ -125,9 +125,9 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 - **State Management**: Redux Toolkit 2.8 with listener middleware for persistence
 - **Routing**: React Router 7 with lazy loading
 - **UI/UX**:
-  - Editorial/data-journalism aesthetic (Fraunces serif headlines, DM Sans body)
-  - Deep navy primary color (#1E3A5F light, #5B8BD4 dark)
-  - Tailwind CSS 4.1 with warm, subtle design
+  - Landing page at `/`, calculator at `/calculator`
+  - Banknote identity: bottle-green ink on mint, Anybody headlines, Instrument Sans body ("Design Guidelines")
+  - Tailwind CSS 4.1, with colors as variables in `index.css`
   - Framer Motion animations
   - Dark mode support
   - Responsive design with SVG icons
@@ -145,9 +145,9 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
 - **Vitest** for testing with comprehensive mocking of AWS services
 
 ### Frontend Patterns
-- **Component Structure**: Organized by feature (calculator, layout, ui, providers)
+- **Component Structure**: Organized by feature (landing, calculator, layout, ui, providers)
 - **State Management**: Redux Toolkit with typed hooks (`useAppDispatch`, `useAppSelector`)
-- **Styling**: Tailwind CSS with editorial design system (warm tones, subtle shadows)
+- **Styling**: Tailwind CSS, with colors and type from the variables in `index.css`
 - **Error Handling**: Toast notifications with react-hot-toast
 - **Data Persistence**: LocalStorage via Redux listener middleware
 - **Type Safety**: Strict TypeScript with comprehensive interfaces
@@ -175,6 +175,7 @@ backend/src/
 
 frontend/src/
 ├── components/
+│   ├── landing/      # Landing page: the note, the pay sentence, the shrinking 100
 │   ├── calculator/   # Wage entry components
 │   │   ├── WageEntriesTable.tsx    # Main table with entry management
 │   │   ├── EditableTableRow.tsx    # Expandable row with action drawer
@@ -194,12 +195,15 @@ frontend/src/
 ├── hooks/           # Custom React hooks
 ├── routes/          # Route components
 ├── pages/           # Full page components
-│   ├── HomePage.tsx
+│   ├── LandingPage.tsx             # /
+│   ├── CalculatorPage.tsx          # /calculator
 │   └── PreTaxHelpPage.tsx          # Help page for finding gross income
 ├── store/           # Redux store and slices
 ├── types/           # TypeScript definitions
 ├── utils/           # Utility functions
 │   ├── inflationCalculator.ts      # CPI calculations and formatting
+│   ├── landing.ts                  # Landing page results and note shape
+│   ├── guilloche.ts                # Banknote engraving, drawn on canvas
 │   └── csvParser.ts                # CSV parsing with validation
 └── constants/       # App constants
 ```
@@ -274,7 +278,7 @@ To be implemented:
 5. **CloudFront Headers**: Custom response headers policy for CORS
 
 ### Frontend
-1. **Editorial Redesign** (commit 71d56ed):
+1. **Editorial Redesign** (commit 71d56ed, since replaced by the banknote identity):
    - Replaced cyberpunk/neon design with clean data-journalism aesthetic
    - Typography: Fraunces serif headlines, DM Sans body text
    - Color: Deep navy primary (#1E3A5F light, #5B8BD4 dark)
@@ -384,11 +388,14 @@ To add EU or other countries:
 
 ## Design Guidelines
 
-### Editorial Aesthetic
-The frontend uses a clean, data-journalism inspired design:
-- **Typography**: Fraunces for headlines (serif, editorial), DM Sans for body (clean, readable)
-- **Color Palette**: Deep navy primary, warm accent colors, subtle borders
-- **Visual Style**: Minimal decoration, functional UI, let data be the hero
+### Banknote Identity
+Pay is drawn as a banknote, and inflation cuts it:
+- **Typography**: Anybody for headlines and figures (its width axis squeezes the note's figure as pay shrinks), Instrument Sans for body
+- **Color Palette**: Bottle-green ink `#06332E` on mint `#D8EBE4`, reversed in dark mode, with marigold `#F5A300` for emphasis
+- **Meaning**: Rose is behind prices and teal is ahead. Use them for nothing else outside the note's print
+- **The note**: Its size always comes from the data. Behind: full width is the pay that keeps up, less what was lost. Ahead: full width is the pay, with break-even marked
+- **Visual Style**: The note is the only decoration. Keep everything around it plain
+- **Motion**: The note prints once on load, then moves only when the visitor changes a number
 - **Icons**: Custom SVG icons for key actions (prefer over icon fonts)
 - **Spacing**: Generous whitespace, clear visual hierarchy
 - **Terminology**: Clear, professional language (e.g., "Gross Pay" not "Amount")
@@ -411,7 +418,7 @@ The frontend uses a clean, data-journalism inspired design:
 ### Code Style
 - When working with CPI data, use the shared utilities for consistency
 - When adding tooltips, use the Radix UI Tooltip component (already installed)
-- Follow the editorial design aesthetic: minimal, functional, data-focused
+- Follow the banknote identity in "Design Guidelines": minimal, functional, data-focused
 - Use proper terminology: "Gross Pay" (not "Amount"), "Gain/Loss" and "Real Gain/Loss" for change columns
 - Check official docs with web search to ensure you're following modern best practices
 

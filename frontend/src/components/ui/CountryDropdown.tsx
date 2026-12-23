@@ -54,14 +54,14 @@ export const CountryDropdown: React.FC = () => {
       <button
         onClick={() => setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-subtle transition-colors text-sm"
+        className="flex items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3 rounded-md hover:bg-subtle transition-colors text-sm"
         aria-label="Select country"
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
         <span>{countryInfo.flag}</span>
-        <span className="font-medium text-secondary">{countryInfo.currencySymbol}</span>
-        <Icon name="chevron" size={14} className={`text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <span className="font-medium text-secondary max-[359px]:hidden">{countryInfo.currencySymbol}</span>
+        <Icon name="chevron" size={14} className={`text-muted transition-transform max-[359px]:hidden ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       <AnimatePresence>

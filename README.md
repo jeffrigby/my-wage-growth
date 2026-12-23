@@ -42,7 +42,8 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
   - 🇨🇦 Statistics Canada
   - 🇬🇧 UK Office for National Statistics
 - **Privacy First**: All calculations happen in your browser; your data never leaves your device
-- **Dark Mode**: Editorial aesthetic with automatic theme detection
+- **Landing Page**: Type two salaries into a sentence and watch inflation cut the banknote. Carries your numbers into the calculator
+- **Dark Mode**: Automatic theme detection
 - **Accessibility**: Keyboard navigation, ARIA labels, Radix UI components
 
 ### Coming Soon
@@ -57,7 +58,7 @@ Getting a 5% raise sounds great—until you realize inflation was 7%. Without ad
 - **TypeScript** - Type-safe development
 - **Redux Toolkit 2.8** - Predictable state management with listener middleware
 - **React Router 7** - Client-side routing with lazy loading
-- **Tailwind CSS 4.1** - Editorial design system (Fraunces serif + DM Sans)
+- **Tailwind CSS 4.1** - Banknote design system (Anybody + Instrument Sans)
 - **Radix UI** - Accessible tooltip components
 - **Framer Motion** - Smooth animations and transitions
 - **Recharts 3.1** - Data visualization charts
@@ -242,7 +243,8 @@ my-wage-growth/
 │   │   ├── store/          # Redux store and slices
 │   │   ├── hooks/          # Custom React hooks
 │   │   ├── pages/          # Route components
-│   │   │   ├── HomePage.tsx
+│   │   │   ├── LandingPage.tsx
+│   │   │   ├── CalculatorPage.tsx
 │   │   │   └── PreTaxHelpPage.tsx
 │   │   ├── types/          # TypeScript type definitions
 │   │   ├── utils/          # Utility functions
