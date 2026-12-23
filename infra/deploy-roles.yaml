@@ -1,0 +1,425 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Real Wage Growth deploy pipeline - GitHub deploy role, CloudFormation execution role, permissions boundary and artifacts bucket
+
+# One copy per app stack, deployed from a laptop and never by a workflow: wage-growth-deploy-dev
+# (infra/dev.json) and wage-growth-deploy-prod (infra/prod.json). README.md, "Deploy roles".
+#
+#   GitHub (one workflow file, on main, in one environment) -> DeployRole: change sets on the app
+#     stack, run by ExecutionRole only, plus the site upload
+#   CloudFormation -> ExecutionRole: the app stack's own resources; every role it writes must carry
+#     AppBoundary
+#   Roles in the app stack -> at most what AppBoundary allows
+#
+# The AWS account is shared with other projects and this repository is public, so everything is
+# held to the app by name prefix, or by id where the ARN carries no name.
+
+Parameters:
+  AppStackName:
+    Type: String
+    Description: The app stack this copy deploys
+  AppNamePrefix:
+    Type: String
+    Description: >
+      How the app stack's generated names start. The stack's name, or less of it when it is long,
+      since CloudFormation shortens it to fit the 64 characters of a role or function name.
+  AppConfigApplicationId:
+    Type: String
+  AppDistributionId:
+    Type: String
+  AppOriginAccessControlId:
+    Type: String
+  AppResponseHeadersPolicyId:
+    Type: String
+  GitHubEnvironment:
+    Type: String
+    AllowedValues: [development, production]
+  GitHubWorkflow:
+    Type: String
+    AllowedValues: [deploy.yml, promote.yml]
+    Description: The one workflow file that may assume the deploy role
+
+Resources:
+  # Lambda bundles. Nothing reads one after its deploy ends.
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${AWS::StackName}-artifacts-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire
+            Status: Enabled
+            ExpirationInDays: 30
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  ArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt ArtifactsBucket.Arn
+              - !Sub ${ArtifactsBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # The most any role in the app stack may do, whatever policies the template gives it: the three
+  # functions' roles and their schedules' roles.
+  AppBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub ${AWS::StackName}-boundary
+      Description: Permissions boundary for every role in the Real Wage Growth app stack
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CpiFiles
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+              - s3:AbortMultipartUpload
+            Resource: !Sub arn:aws:s3:::${AppStackName}-wagegrowthbucket-*/cpi/*
+          - Sid: CpiBucket
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource: !Sub arn:aws:s3:::${AppStackName}-wagegrowthbucket-*
+          - Sid: Config
+            Effect: Allow
+            Action:
+              - appconfig:StartConfigurationSession
+              - appconfig:GetLatestConfiguration
+            Resource: !Sub arn:aws:appconfig:${AWS::Region}:${AWS::AccountId}:application/${AppConfigApplicationId}/*
+          - Sid: RefreshCdn
+            Effect: Allow
+            Action: cloudfront:CreateInvalidation
+            Resource: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${AppDistributionId}
+          - Sid: SchedulesRunFunctions
+            Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AppNamePrefix}-*
+          - Sid: OwnLogs
+            Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AppNamePrefix}-*
+          - Sid: Traces
+            Effect: Allow
+            Action:
+              - xray:PutTraceSegments
+              - xray:PutTelemetryRecords
+              - xray:GetSamplingRules
+              - xray:GetSamplingTargets
+              - xray:GetSamplingStatisticSummaries
+            Resource: "*"
+
+  # CloudFormation keeps this role attached to the app stack once it is passed, so every later
+  # update and rollback uses it. A new kind of resource in backend/template.yaml needs its actions
+  # here first.
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-cfn
+      Description: CloudFormation updates the Real Wage Growth app stack with this role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}/*
+      Policies:
+        - PolicyName: roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # The writes that could raise a role's rights need the boundary on the role
+              - Sid: RoleWritesWithBoundary
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:PutRolePermissionsBoundary
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${AppNamePrefix}-*
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref AppBoundary
+              - Sid: RoleReadsAndSettings
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListRoleTags
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateRole
+                  - iam:UpdateRoleDescription
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:DeleteRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${AppNamePrefix}-*
+              - Sid: PassAppRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${AppNamePrefix}-*
+                Condition:
+                  StringEquals:
+                    iam:PassedToService:
+                      - lambda.amazonaws.com
+                      - scheduler.amazonaws.com
+        - PolicyName: resources
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+              - Sid: Bundles
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub ${ArtifactsBucket.Arn}/*
+              - Sid: Functions
+                Effect: Allow
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:DeleteFunction
+                  - lambda:Get*
+                  - lambda:ListTags
+                  - lambda:PublishVersion
+                  - lambda:PutFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
+                  - lambda:PutFunctionRecursionConfig
+                  - lambda:PutRuntimeManagementConfig
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AppNamePrefix}-*
+              - Sid: Schedules
+                Effect: Allow
+                Action:
+                  - scheduler:CreateSchedule
+                  - scheduler:DeleteSchedule
+                  - scheduler:GetSchedule
+                  - scheduler:UpdateSchedule
+                Resource: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/${AppStackName}-*
+              # The bucket's settings, not its objects
+              - Sid: Bucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:DeleteBucket
+                  - s3:DeleteBucketPolicy
+                  - s3:GetAccelerateConfiguration
+                  - s3:GetAnalyticsConfiguration
+                  - s3:GetBucket*
+                  - s3:GetEncryptionConfiguration
+                  - s3:GetIntelligentTieringConfiguration
+                  - s3:GetInventoryConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:GetMetricsConfiguration
+                  - s3:GetReplicationConfiguration
+                  - s3:ListBucket
+                  - s3:ListTagsForResource
+                  - s3:PutBucketCORS
+                  - s3:PutBucketOwnershipControls
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutBucketTagging
+                  - s3:PutBucketVersioning
+                  - s3:PutEncryptionConfiguration
+                  - s3:PutLifecycleConfiguration
+                  - s3:TagResource
+                  - s3:UntagResource
+                Resource: !Sub arn:aws:s3:::${AppStackName}-wagegrowthbucket-*
+              # No Create actions: they cannot be held to the app, and a new id is not pinned yet
+              - Sid: Cdn
+                Effect: Allow
+                Action:
+                  - cloudfront:DescribeFunction
+                  - cloudfront:GetDistribution
+                  - cloudfront:GetDistributionConfig
+                  - cloudfront:GetFunction
+                  - cloudfront:GetOriginAccessControl
+                  - cloudfront:GetResponseHeadersPolicy
+                  - cloudfront:ListTagsForResource
+                  - cloudfront:PublishFunction
+                  - cloudfront:TagResource
+                  - cloudfront:UntagResource
+                  - cloudfront:UpdateDistribution
+                  - cloudfront:UpdateFunction
+                  - cloudfront:UpdateOriginAccessControl
+                  - cloudfront:UpdateResponseHeadersPolicy
+                Resource:
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${AppDistributionId}
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:function/${AppStackName}-*
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:origin-access-control/${AppOriginAccessControlId}
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:response-headers-policy/${AppResponseHeadersPolicyId}
+              - Sid: Alerts
+                Effect: Allow
+                Action:
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:GetDataProtectionPolicy
+                  - sns:GetSubscriptionAttributes
+                  - sns:GetTopicAttributes
+                  - sns:ListSubscriptionsByTopic
+                  - sns:ListTagsForResource
+                  - sns:SetSubscriptionAttributes
+                  - sns:SetTopicAttributes
+                  - sns:Subscribe
+                  - sns:TagResource
+                  - sns:Unsubscribe
+                  - sns:UntagResource
+                Resource: !Sub arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${AppStackName}-alerts*
+              - Sid: Alarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:DeleteAlarms
+                  - cloudwatch:ListTagsForResource
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:TagResource
+                  - cloudwatch:UntagResource
+                Resource: !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AppStackName}-*
+              - Sid: AlarmReads
+                Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource: "*"
+              # Settings only. No hosted configuration versions, which hold the BLS API key
+              - Sid: Config
+                Effect: Allow
+                Action:
+                  - appconfig:GetApplication
+                  - appconfig:GetConfigurationProfile
+                  - appconfig:GetEnvironment
+                  - appconfig:ListTagsForResource
+                  - appconfig:TagResource
+                  - appconfig:UntagResource
+                  - appconfig:UpdateApplication
+                  - appconfig:UpdateConfigurationProfile
+                  - appconfig:UpdateEnvironment
+                Resource:
+                  - !Sub arn:aws:appconfig:${AWS::Region}:${AWS::AccountId}:application/${AppConfigApplicationId}
+                  - !Sub arn:aws:appconfig:${AWS::Region}:${AWS::AccountId}:application/${AppConfigApplicationId}/*
+
+  # AWS refuses a run from a fork, another branch, another workflow file or another repository of
+  # the same name, whatever the workflow or GitHub's settings say
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-github
+      Description: GitHub Actions deploys Real Wage Growth with this role
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:jeffrigby/my-wage-growth:environment:${GitHubEnvironment}
+                token.actions.githubusercontent.com:repository_id: "992185565"
+                token.actions.githubusercontent.com:job_workflow_ref: !Sub jeffrigby/my-wage-growth/.github/workflows/${GitHubWorkflow}@refs/heads/main
+                token.actions.githubusercontent.com:ref: refs/heads/main
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Always run by the execution role, and never an import of a resource from outside
+              - Sid: CreateChangeSets
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource:
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}/*
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+                Condition:
+                  StringEquals:
+                    cloudformation:RoleArn: !GetAtt ExecutionRole.Arn
+                  "Null":
+                    cloudformation:ImportResourceTypes: "true"
+              - Sid: RunChangeSets
+                Effect: Allow
+                Action:
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:GetTemplateSummary
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}/*
+              - Sid: ReadThisStack
+                Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}/*
+              - Sid: PassExecutionRole
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt ExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+              - Sid: Bundles
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub ${ArtifactsBucket.Arn}/*
+              - Sid: SiteFiles
+                Effect: Allow
+                Action:
+                  - s3:DeleteObject
+                  - s3:PutObject
+                Resource: !Sub arn:aws:s3:::${AppStackName}-wagegrowthbucket-*/static/*
+              - Sid: Lists
+                Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt ArtifactsBucket.Arn
+                  - !Sub arn:aws:s3:::${AppStackName}-wagegrowthbucket-*
+
+Outputs:
+  DeployRoleArn:
+    Description: Role the deploy job assumes (AWS_ROLE_ARN in the workflow)
+    Value: !GetAtt DeployRole.Arn
+  ExecutionRoleArn:
+    Description: Role CloudFormation runs the app stack's change sets with
+    Value: !GetAtt ExecutionRole.Arn
+  BoundaryArn:
+    Description: PermissionsBoundaryArn of the app stack
+    Value: !Ref AppBoundary
+  ArtifactsBucketName:
+    Description: Bucket for Lambda bundles
+    Value: !Ref ArtifactsBucket

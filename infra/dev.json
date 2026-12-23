@@ -1,0 +1,12 @@
+{
+  "Parameters": {
+    "AppStackName": "wage-growth-backend-sandbox",
+    "AppNamePrefix": "wage-growth-backend",
+    "AppConfigApplicationId": "toh51yd",
+    "AppDistributionId": "E14W26OWZ1145F",
+    "AppOriginAccessControlId": "ELSG1929PASPI",
+    "AppResponseHeadersPolicyId": "3f918c1f-9520-4631-bebf-ccf1a7197034",
+    "GitHubEnvironment": "development",
+    "GitHubWorkflow": "deploy.yml"
+  }
+}

@@ -39,10 +39,9 @@ VITE_CPI_DATA_URL=https://[cloudfront-id].cloudfront.net/data/cpi-latest.json
 - Implement proper error handling for all async operations
 
 ### Git Workflow
-- Use feature branches for all development
-- Require clean lint/build before merging
+- Trunk-based: short-lived branches from `main`, merged back by pull request once `ci-ok` passes
 - Include meaningful commit messages
-- Tag releases for deployment
+- Promotions to production tag the release
 
 ### Testing Strategy
 - Unit tests for calculation utilities
@@ -114,24 +113,12 @@ src/
 
 ## Deployment Process
 
-### Backend Deployment
-1. Run SAM build and validate
-2. Deploy to staging environment first
-3. Test CPI data fetching manually
-4. Deploy to production
-5. Verify CloudFront URL accessibility
-
-### Frontend Deployment
-1. Update environment variables with production CPI URL
-2. Run production build
-3. Deploy to S3 static hosting
-4. Invalidate CloudFront cache
-5. Test full application workflow
+A merge to `main` deploys to dev, and `promote.yml` ships the same build to production. See "Deployment" in `README.md`.
 
 ### Environment Management
 - **Development**: Local development with mock CPI data
-- **Staging**: Full AWS stack with test data
-- **Production**: Live BLS data with monitoring
+- **Dev**: Full AWS stack, deployed by every merge to `main`
+- **Production**: Changes only by promotion
 
 ## Future Development Considerations
 

@@ -1,0 +1,63 @@
+# Every push to main: the checks, then the build they made goes to dev. A manual run does the same
+# for the head of main. promote.yml ships that build to production. What this may do in AWS is set
+# in infra/deploy-roles.yaml, not here.
+name: Deploy to dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      deploy: true
+
+  deploy:
+    name: deploy
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: development
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GitHub does not promise the order of waiting runs, so an older build could land last
+      - name: Still the head of main
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then go=true; else go=false; echo "main is at $head; its run deploys"; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      - if: steps.newest.outputs.go == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: steps.newest.outputs.go == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-build
+      - if: steps.newest.outputs.go == 'true'
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::964175769513:role/wage-growth-deploy-dev-github
+          aws-region: us-east-1
+          role-session-name: deploy-${{ github.run_id }}
+      # scripts/dev-build.mts looks for this job and step by name
+      - if: steps.newest.outputs.go == 'true'
+        name: Deploy
+        run: node scripts/deploy.mts dev

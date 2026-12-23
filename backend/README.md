@@ -117,18 +117,7 @@ npm run compile
 
 ## Deployment
 
-```bash
-# Validate SAM template
-sam validate --lint
-
-# Deploy with guided prompts
-sam deploy --guided
-
-# Deploy with specific parameters
-sam deploy \
-  --stack-name wage-growth-backend-prod \
-  --parameter-overrides AlertEmail=you@example.com
-```
+GitHub Actions deploys every merge to dev, and a promotion ships the same build to production. See "Deployment" in the root [README](../README.md#deployment).
 
 ### Deployment Parameters
 

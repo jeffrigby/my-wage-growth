@@ -23,8 +23,10 @@
     "frontend:build": "npm run build -w frontend",
     "frontend:lint": "npm run lint -w frontend",
     "frontend:preview": "npm run preview -w frontend",
-    "deploy:backend": "cd backend && sam build && sam deploy",
-    "deploy:frontend": "node scripts/deploy-frontend.mts"
+    "build:api": "cd backend && sam build",
+    "build:site": "VITE_CPI_DOMAIN=site-domain.invalid npm run build -w frontend",
+    "test:scripts": "node --test \"scripts/*.test.mts\"",
+    "deploy:dev": "npm run build:api && npm run build:site && node scripts/deploy.mts dev"
   },
   "repository": {
     "type": "git",
