@@ -1,0 +1,12 @@
+{
+  "Parameters": {
+    "AppStackName": "wage-growth-prod",
+    "AppNamePrefix": "wage-growth-prod",
+    "AppConfigApplicationId": "3zngeqh",
+    "AppDistributionId": "E2G0C8XZWJ346T",
+    "AppOriginAccessControlId": "EN5IMYXKJHA8R",
+    "AppResponseHeadersPolicyId": "0852d63b-0ee4-44e6-810c-421ee138e0f3",
+    "GitHubEnvironment": "production",
+    "GitHubWorkflow": "promote.yml"
+  }
+}
