@@ -128,10 +128,10 @@ Trunk-based: `main` is the trunk and always deployable. Never commit to it. READ
   - Landing page at `/`, calculator at `/calculator`
   - Banknote identity: bottle-green ink on mint, Anybody headlines, Instrument Sans body ("Design Guidelines")
   - Tailwind CSS 4.1, with colors as variables in `index.css`
-  - Framer Motion animations
+  - Motion (`motion/react`) for scroll effects and animations, NumberFlow for rolling numbers, react-number-format for amount fields
   - Dark mode support
   - Responsive design with SVG icons
-- **Data Visualization**: Recharts 3.1
+- **Data Visualization**: Recharts 3.11
 - **UI Components**: Radix UI Tooltip for accessible tooltips
 
 ## Key Patterns and Conventions
@@ -175,7 +175,7 @@ backend/src/
 
 frontend/src/
 ├── components/
-│   ├── landing/      # Landing page: the note, the pay sentence, the shrinking 100
+│   ├── landing/      # Landing page: the note, the pay sentence, the shrinking 100, the example pay histories
 │   ├── calculator/   # Wage entry components
 │   │   ├── WageEntriesTable.tsx    # Main table with entry management
 │   │   ├── EditableTableRow.tsx    # Expandable row with action drawer
@@ -384,7 +384,7 @@ To add EU or other countries:
    ```
 3. **Backend - Update SAM template** with new Lambda function
 4. **Frontend - Update constants** with country metadata
-5. **Frontend - Add sample data** for the new country
+5. **Frontend - Add the landing page's example pay** for the new country (`LANDING_EXAMPLE`)
 
 ## Design Guidelines
 
@@ -395,7 +395,9 @@ Pay is drawn as a banknote, and inflation cuts it:
 - **Meaning**: Rose is behind prices and teal is ahead. Use them for nothing else outside the note's print
 - **The note**: Its size always comes from the data. Behind: full width is the pay that keeps up, less what was lost. Ahead: full width is the pay, with break-even marked
 - **Visual Style**: The note is the only decoration. Keep everything around it plain
-- **Motion**: The note prints once on load, then moves only when the visitor changes a number
+- **Motion**: Every effect shows inflation cutting money. The note prints once on load, its cut piece falls on scroll, the shrinking 100 is cut a year at a time while its section is pinned, and the last note prints on scroll. Add nothing that only fades or slides in
+- **Scroll performance**: Animate only `transform`, `opacity` and `clip-path` on scroll. Draw a canvas once and move covers over it; redrawing one per frame drops to under 30 frames a second on Intel graphics
+- **Reduced motion**: Nothing pins, and every section shows its finished state
 - **Icons**: Custom SVG icons for key actions (prefer over icon fonts)
 - **Spacing**: Generous whitespace, clear visual hierarchy
 - **Terminology**: Clear, professional language (e.g., "Gross Pay" not "Amount")
@@ -432,7 +434,7 @@ Pay is drawn as a banknote, and inflation cuts it:
 ### Frontend
 - Clear localStorage: Open DevTools Console and run the utility function
 - Test dark mode: Use the theme toggle in the header
-- Load sample data: Click "Load Sample Data" when no entries exist
+- Example pay exists only on the landing page (`PAY_EXAMPLES`). The calculator holds only what the visitor entered
 
 ## Environment Variables
 

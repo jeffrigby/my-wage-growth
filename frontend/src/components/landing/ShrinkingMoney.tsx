@@ -1,32 +1,54 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import NumberFlow from '@number-flow/react';
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { COUNTRIES, VALIDATION } from '../../constants';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useSize } from '../../hooks/useSize';
 import type { Country, CPIData } from '../../types';
 import { formatMoney } from '../../utils/format';
 import { drawNote, prepareCanvas } from '../../utils/guilloche';
-import { getMoneyLeft, getPriceCurve } from '../../utils/landing';
+import { getLengthAt, getMoneyLeft, getPriceCurve } from '../../utils/landing';
 import { YearSelect } from './PaySentence';
 
-const GAP = 2;
+const CENTS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+// The share of the scroll spent cutting. The rest holds the whole note, then the finished picture.
+const [CUT_START, CUT_END] = [0.04, 0.88];
 
-/** One banknote in strips, a strip per year, each as long as what is left of the money. */
+/**
+ * One banknote, cut a year at a time to what is left of the money. On a tall enough screen the
+ * section holds still and scrolling does the cutting. Otherwise it shows the finished picture.
+ */
 export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = ({ country, cpiData }) => {
   const [fromYear, setFromYear] = useState(2000);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [width, setWidth] = useState(0);
-
   const strips = useMemo(() => getMoneyLeft(fromYear, cpiData), [fromYear, cpiData]);
-  const last = strips[strips.length - 1];
-  const rowHeight = strips.length > 24 ? 22 : Math.min(40, 560 / strips.length);
-  const height = rowHeight * strips.length;
+  const lastRow = strips.length - 1;
+
+  const hasRoom = useMediaQuery('(min-height: 40rem)');
+  const isPinned = !useReducedMotion() && hasRoom;
+
+  const section = useRef<HTMLElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { width, height } = useSize(area);
+  const rowHeight = height / strips.length;
+
+  // Which year the cut has reached, counted from the first and including fractions
+  const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
+  const share = useTransform(scrollYProgress, [CUT_START, CUT_END], [0, 1]);
+  const [cutShare, setCutShare] = useState(0); // For the labels, so it changes once a year, not once a frame
+  const row = isPinned ? Math.floor(cutShare * lastRow) : lastRow;
+  useMotionValueEvent(share, 'change', latest => {
+    if (Math.floor(latest * lastRow) !== row) setCutShare(latest);
+  });
+
+  // The note is drawn once and never redrawn. A plain cover slides over the part still being cut,
+  // and each finished year has a cover of its own, so scrolling only moves solid shapes.
+  const coverX = useTransform(() => `${getLengthAt(strips, share.get() * lastRow)}%`);
+  const coverY = useTransform(() => (Math.floor(share.get() * lastRow) + 1) * rowHeight);
 
   useEffect(() => {
-    const observer = new ResizeObserver(([{ contentRect }]) => setWidth(contentRect.width));
-    observer.observe(canvas.current!.parentElement!);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const ctx = width && prepareCanvas(canvas.current!, width, height);
+    if (!width) return;
+    const ctx = prepareCanvas(canvas.current!, width, height);
     if (!ctx) return;
     drawNote(ctx, {
       width,
@@ -34,42 +56,64 @@ export const ShrinkingMoney: React.FC<{ country: Country; cpiData: CPIData }> = 
       curve: getPriceCurve(fromYear, cpiData),
       rosette: { x: (width / height) * 0.42, y: 0.5, radius: Math.min(0.46, (width / height) * 0.3) },
     });
-    strips.forEach(({ left }, row) => {
-      const end = (width * left) / 100;
-      ctx.clearRect(end, row * rowHeight, width - end, rowHeight);
-      ctx.clearRect(0, (row + 1) * rowHeight - GAP, width, GAP);
-    });
-  }, [width, height, rowHeight, strips, fromYear, cpiData]);
+  }, [width, height, fromYear, cpiData]);
 
-  const hundred = `${COUNTRIES[country].currencySymbol}100`;
+  const { currencySymbol } = COUNTRIES[country];
+  const hundred = `${currencySymbol}100`;
+  const last = strips[lastRow];
+  // Room for every label, or for every second or third one on a small screen
+  const labelEvery = Math.max(1, Math.ceil(12 / Math.max(1, rowHeight)));
 
   return (
-    <section aria-labelledby="shrinking" className="bg-(--band) py-20 text-(--band-ink) sm:py-28">
-      <div className="wrap">
-        <h2 id="shrinking" className="display-lg max-w-[18ch]">
-          The same {hundred}, every year since{' '}
-          <YearSelect label="Starting year" value={fromYear} from={VALIDATION.MIN_YEAR} to={last.year - 5} onChange={setFromYear} />
-        </h2>
-        <p className="mt-6 max-w-[56ch] text-lg text-(--band-muted)">
-          Each strip is a year, cut to what the money could still buy. By {last.year} it
-          bought what {formatMoney(last.left, country, 2)} did in {fromYear}. If your pay stood still, this is what happened to it.
-        </p>
+    <section
+      ref={section}
+      aria-labelledby="shrinking"
+      className={`relative z-10 overflow-clip bg-(--band) text-(--band-ink) ${isPinned ? 'h-[320svh]' : ''}`}
+    >
+      <div className={`wrap flex flex-col ${isPinned ? 'sticky top-0 h-svh py-8 sm:py-12' : 'py-20 sm:py-28'}`}>
+        <div className="grid items-end gap-x-16 gap-y-4 lg:grid-cols-[1fr_24rem]">
+          <h2 id="shrinking" className="display-lg">
+            The same {hundred}, every year since{' '}
+            <YearSelect label="Starting year" value={fromYear} from={VALIDATION.MIN_YEAR} to={last.year - 5} onChange={setFromYear} />
+          </h2>
+          <p className="max-w-[56ch] text-(--band-muted) sm:text-lg">
+            Prices rise a little every year, and money that stands still buys less. So does pay.
+            By {last.year}, {hundred} bought what {formatMoney(last.left, country, 2)} did in {fromYear}.
+          </p>
+        </div>
 
-        <div className="mt-12 pr-24 sm:pr-28">
-          <div className="relative" style={{ height }}>
+        <div className={`mt-6 pr-24 sm:mt-10 sm:pr-28 ${isPinned ? 'min-h-0 flex-1' : 'h-[36rem]'}`}>
+          <div ref={area} className="relative h-full">
             <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
-            <ol className="text-[0.8125rem] tabular-nums" aria-label={`What ${hundred} from ${fromYear} could buy, by year`}>
-              {strips.map(({ year, left }, row) => (
+            {isPinned && (
+              <motion.div className="absolute inset-0 bg-(--band)" style={{ x: coverX, y: coverY }} aria-hidden="true" />
+            )}
+            <ol className="tabular-nums" aria-label={`What ${hundred} from ${fromYear} could buy, by year`}>
+              {strips.map(({ year, left }, i) => (
                 <li
                   key={year}
-                  className="absolute flex items-center gap-2.5 whitespace-nowrap pl-2.5"
-                  style={{ top: row * rowHeight, left: `${left}%`, height: rowHeight - GAP }}
+                  className={`absolute inset-x-0 border-(--band) ${i <= row ? '' : 'opacity-0'} ${i < lastRow ? 'border-b-2' : ''}`}
+                  style={{ top: i * rowHeight, height: rowHeight }}
                 >
-                  <span className="text-(--band-muted)">{year}</span>
-                  <span className="font-semibold">{formatMoney(left, country, 2)}</span>
+                  <div
+                    className={`absolute -bottom-[3px] right-0 top-0 flex items-center gap-2 whitespace-nowrap bg-(--band) pl-2 leading-none sm:gap-2.5 sm:pl-2.5 ${
+                      (lastRow - i) % labelEvery === 0 ? '' : 'text-transparent'}`}
+                    style={{ left: `${left}%`, fontSize: Math.min(13, Math.max(10, rowHeight * 0.8)) }}
+                  >
+                    <span className={(lastRow - i) % labelEvery === 0 ? 'text-(--band-muted)' : ''}>{year}</span>
+                    <span className="font-semibold">{formatMoney(left, country, 2)}</span>
+                  </div>
                 </li>
               ))}
             </ol>
+            {/* The list above has the same figures, so this is only for the eye */}
+            <p
+              aria-hidden="true"
+              className="absolute bottom-[7%] left-[2%] bg-[#F6FBF7] px-[0.18em] pb-[0.06em] pt-[0.1em] font-display text-[clamp(1.75rem,min(8.2vw,15svh),7.5rem)] font-extrabold leading-[0.95] tracking-[-0.04em] text-[#06332E] [--number-flow-mask-height:0.06em]"
+            >
+              <span className="block text-[0.42em] font-bold leading-none tracking-[-0.02em]">{strips[row].year}</span>
+              <NumberFlow value={strips[row].left} prefix={currencySymbol} format={CENTS} locales="en-US" />
+            </p>
           </div>
         </div>
       </div>

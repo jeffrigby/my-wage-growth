@@ -143,34 +143,3 @@ export const LANDING_EXAMPLE: Record<Country, { year: number; oldPay: number; ne
   CA: { year: 2020, oldPay: 65000, newPay: 74000 },
   UK: { year: 2020, oldPay: 35000, newPay: 41000 }
 };
-
-// Sample wage data for different countries
-export const SAMPLE_DATA = {
-  US: [
-    { date: '2020-01-01', amount: 55000 },
-    { date: '2021-01-01', amount: 58000 },
-    { date: '2022-01-01', amount: 62000 },
-    { date: '2023-01-01', amount: 67000 },
-    { date: '2024-01-01', amount: 72000 },
-    { date: '2025-01-01', amount: 75000 },
-    { date: '2026-01-01', amount: 78000 }
-  ],
-  CA: [
-    { date: '2020-01-01', amount: 65000 },
-    { date: '2021-01-01', amount: 68000 },
-    { date: '2022-01-01', amount: 72000 },
-    { date: '2023-01-01', amount: 77000 },
-    { date: '2024-01-01', amount: 82000 },
-    { date: '2025-01-01', amount: 85000 },
-    { date: '2026-01-01', amount: 88000 }
-  ],
-  UK: [
-    { date: '2020-01-01', amount: 35000 },
-    { date: '2021-01-01', amount: 37000 },
-    { date: '2022-01-01', amount: 40000 },
-    { date: '2023-01-01', amount: 43000 },
-    { date: '2024-01-01', amount: 46000 },
-    { date: '2025-01-01', amount: 48000 },
-    { date: '2026-01-01', amount: 50000 }
-  ]
-} as const;

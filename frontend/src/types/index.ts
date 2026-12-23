@@ -139,8 +139,8 @@ export interface CountryMetadata {
   cpiDescription: string;
 }
 
-// Sample data entry
-export interface SampleEntry {
+// A year's pay typed on the landing page
+export interface YearlyPayPayload {
   date: string; // YYYY-MM-DD
   amount: number;
 }

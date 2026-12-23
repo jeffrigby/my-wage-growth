@@ -7,7 +7,7 @@ import type {
   UpdateWageEntryPayload,
   SetCountryPayload,
   EntryMode,
-  SampleEntry,
+  YearlyPayPayload,
   ImportWageEntryPayload
 } from '../../types';
 import { DEFAULT_PAY_FREQUENCY } from '../../constants';
@@ -25,18 +25,6 @@ const initialState: WageEntriesState = {
 
 const sortByDate = (entries: WageEntry[]) =>
   entries.sort((a, b) => compareDateOnly(a.date, b.date));
-
-const replaceWithYearlyPay = (state: WageEntriesState, entries: SampleEntry[]) => {
-  state.entryMode = 'annual';
-  state.entries = entries.map(({ date, amount }) => ({
-    id: uuidv4(),
-    date,
-    amount,
-    entryType: 'annual-simple',
-    createdAt: new Date().toISOString()
-  }));
-  sortByDate(state.entries);
-};
 
 const wageEntriesSlice = createSlice({
   name: 'wageEntries',
@@ -112,14 +100,18 @@ const wageEntriesSlice = createSlice({
       });
     },
     
-    loadSampleData: (state, action: PayloadAction<SampleEntry[]>) => {
-      replaceWithYearlyPay(state, action.payload);
-    },
-    
     /** Carry pay typed on the landing page into the calculator. Never replaces saved entries. */
-    startWithPay: (state, action: PayloadAction<SampleEntry[]>) => {
+    startWithPay: (state, action: PayloadAction<YearlyPayPayload[]>) => {
       if (state.entries.length > 0) return;
-      replaceWithYearlyPay(state, action.payload);
+      state.entryMode = 'annual';
+      state.entries = action.payload.map(({ date, amount }) => ({
+        id: uuidv4(),
+        date,
+        amount,
+        entryType: 'annual-simple',
+        createdAt: new Date().toISOString()
+      }));
+      sortByDate(state.entries);
     },
     
     clearAllEntries: (state) => {
@@ -190,7 +182,6 @@ export const {
   deleteWageEntry,
   setCountry,
   setEntryMode,
-  loadSampleData,
   startWithPay,
   clearAllEntries,
   duplicateEntry,

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { NumericFormat } from 'react-number-format';
 import { VALIDATION } from '../../constants';
 
 interface AmountProps {
@@ -8,35 +9,29 @@ interface AmountProps {
   onChange: (value: number) => void;
 }
 
-const MAX_DIGITS = String(VALIDATION.MAX_WAGE_AMOUNT).length;
-
-/** A yearly amount, written with commas unless it is being edited. */
-const Amount: React.FC<AmountProps> = ({ label, symbol, value, onChange }) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const digits = value ? String(value) : '';
-  const text = isEditing || !value ? digits : value.toLocaleString('en-US');
-  // For browsers that can't fit a field to its text
-  const width = { '--fallback-width': `${Math.max(2, text.length) + 0.35}ch` } as React.CSSProperties;
-
-  return (
-    <span className="whitespace-nowrap">
-      {symbol}
-      <input
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={label}
-        className="blank"
-        style={width}
-        value={text}
-        onFocus={() => setIsEditing(true)}
-        onBlur={() => setIsEditing(false)}
-        // Whole amounts only, so cents pasted in are dropped
-        onChange={event => onChange(Number(event.target.value.split('.')[0].replace(/\D/g, '').slice(0, MAX_DIGITS)))}
-      />
-    </span>
-  );
-};
+/** A yearly amount, in whole units. */
+const Amount: React.FC<AmountProps> = ({ label, symbol, value, onChange }) => (
+  <span className="whitespace-nowrap">
+    {symbol}
+    <NumericFormat
+      aria-label={label}
+      className="blank"
+      // For browsers that can't fit a field to its text
+      style={{ '--fallback-width': `${Math.max(2, value.toLocaleString('en-US').length) + 0.35}ch` } as React.CSSProperties}
+      inputMode="numeric"
+      autoComplete="off"
+      value={value || ''}
+      thousandSeparator
+      decimalScale={0}
+      allowNegative={false}
+      isAllowed={({ floatValue = 0 }) => floatValue <= VALIDATION.MAX_WAGE_AMOUNT}
+      onFocus={(event: React.FocusEvent<HTMLInputElement>) => event.target.select()}
+      onValueChange={({ floatValue = 0 }, { source }) => {
+        if (source === 'event') onChange(floatValue);
+      }}
+    />
+  </span>
+);
 
 interface YearSelectProps {
   label: string;

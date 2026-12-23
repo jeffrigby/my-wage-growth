@@ -1,10 +1,7 @@
 import React, { Suspense, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { openWageEntryModal } from '../../store/slices/uiSlice';
-import { loadSampleData } from '../../store/slices/wageEntriesSlice';
 import { selectCPIDataByCountry, selectCPIDateRangeByCountry } from '../../store/slices/cpiSlice';
-import { SAMPLE_DATA } from '../../constants';
-import type { WageEntry } from '../../types';
 import { formatMoney } from '../../utils/format';
 import { LazyWageChart, loadChart } from './lazyWageChart';
 import {
@@ -31,18 +28,10 @@ export const WageAnswer: React.FC = () => {
     void loadChart();
   }, []);
 
-  const isExample = entries.length === 0;
-  const sample = SAMPLE_DATA[country];
-
-  const charted = useMemo<WageEntry[]>(
-    () => isExample
-      ? sample.map(({ date, amount }) => ({ id: date, date, amount, entryType: 'annual-simple', createdAt: '' }))
-      : entries,
-    [isExample, sample, entries]
-  );
+  const isEmpty = entries.length === 0;
   const points = useMemo(
-    () => (cpiData ? getChartPoints(charted, cpiData, calculationType) : []),
-    [charted, cpiData, calculationType]
+    () => (cpiData ? getChartPoints(entries, cpiData, calculationType) : []),
+    [entries, cpiData, calculationType]
   );
 
   const money = (amount: number) => formatMoney(amount, country);
@@ -63,13 +52,11 @@ export const WageAnswer: React.FC = () => {
     body = todaysValue
       ? `Your ${describePeriod(only)} pay is worth ${money(todaysValue)} a year in today’s money.`
       : 'Your pay needs a second date to compare with.';
-  } else if (!isExample) {
+  } else if (!isEmpty) {
     body = dateRange
       ? `Price data for this country starts in ${dateRange.minYear}, after your first entry. Remove earlier entries or switch country to see your results.`
       : 'Your results appear here once inflation data has loaded.';
   }
-
-  const [from, to] = [sample[0], sample[sample.length - 1]];
 
   return (
     <section aria-labelledby="answer">
@@ -79,22 +66,17 @@ export const WageAnswer: React.FC = () => {
       <p className="mt-4 max-w-[62ch] text-lg text-secondary">{body}</p>
       {aside && <p className="mt-1 max-w-[62ch] text-muted">{aside}</p>}
 
-      {isExample && (
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button onClick={() => dispatch(openWageEntryModal())} className="btn-primary">Add your pay</button>
-          <button onClick={() => dispatch(loadSampleData([...sample]))} className="btn-secondary">Try sample data</button>
-        </div>
+      {isEmpty && (
+        <button onClick={() => dispatch(openWageEntryModal())} className="btn-primary mt-6">Add your pay</button>
       )}
 
-      {entries.length !== 1 && (points.length > 0 || !cpiData) && (
-        <figure className="mt-8 min-h-[17.5rem] sm:min-h-[21rem]" aria-label={summary ? `Chart: ${headline}` : 'Example chart'}>
+      {entries.length > 1 && (points.length > 0 || !cpiData) && (
+        <figure className="mt-8 min-h-[17.5rem] sm:min-h-[21rem]" aria-label={`Chart: ${headline}`}>
           {points.length > 0 && (
             <Suspense fallback={null}>
               <LazyWageChart points={points} country={country} />
               <figcaption className="mt-3 text-sm text-muted">
-                {isExample
-                  ? `Example: a ${money(from.amount)} salary in ${from.date.slice(0, 4)}, raised each year to ${money(to.amount)} in ${to.date.slice(0, 4)}.`
-                  : 'Pay per year before tax. The chart assumes your pay stayed the same between entries.'}
+                Pay per year before tax. The chart assumes your pay stayed the same between entries.
               </figcaption>
             </Suspense>
           )}
